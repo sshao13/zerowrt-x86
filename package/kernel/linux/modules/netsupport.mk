@@ -1197,6 +1197,22 @@ endef
 
 $(eval $(call KernelPackage,tcp-bbr3))
 
+define KernelPackage/tcp-roccet
+  SUBMENU:=$(NETWORK_SUPPORT_MENU)
+  TITLE:=ROCCET TCP congestion control
+  KCONFIG:=CONFIG_TCP_CONG_ROCCET
+  FILES:=$(LINUX_DIR)/net/ipv4/tcp_roccet.ko
+  AUTOLOAD:=$(call AutoProbe,tcp_roccet)
+endef
+
+define KernelPackage/tcp-roccet/description
+ Kernel module for ROCCET (RTT oriented CUBIC congestion control
+ exTension), a CUBIC variant that keeps similar throughput while
+ reducing latency on large-buffer wireless and cellular networks.
+endef
+
+$(eval $(call KernelPackage,tcp-roccet))
+
 define KernelPackage/tls
   SUBMENU:=$(NETWORK_SUPPORT_MENU)
   TITLE:=In-kernel TLS Support with HW Offload
