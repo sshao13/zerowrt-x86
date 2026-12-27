@@ -350,10 +350,12 @@ define KernelPackage/crypto-ghash
   DEPENDS:=+kmod-crypto-gf128 +kmod-crypto-hash
   KCONFIG:= \
 	CONFIG_CRYPTO_GHASH \
+	CONFIG_CRYPTO_LIB_GF128HASH \
 	CONFIG_CRYPTO_GHASH_ARM_CE \
 	CONFIG_CRYPTO_GHASH_ARM64_CE
-  FILES:=$(LINUX_DIR)/crypto/ghash-generic.ko
-  AUTOLOAD:=$(call AutoLoad,09,ghash-generic)
+  FILES:=$(LINUX_DIR)/crypto/ghash-generic.ko@lt7.4 \
+	$(LINUX_DIR)/lib/crypto/libgf128hash.ko@ge7.4
+  AUTOLOAD:=$(call AutoLoad,09,ghash-generic@lt7.4 libgf128hash@ge7.4)
   $(call AddDepends/crypto)
 endef
 
@@ -373,6 +375,8 @@ define KernelPackage/crypto-ghash/aarch64-ce
 endef
 
 KernelPackage/crypto-ghash/qualcommax=$(KernelPackage/crypto-ghash/aarch64-ce)
+KernelPackage/crypto-ghash/mediatek/filogic=$(KernelPackage/crypto-ghash/aarch64-ce)
+KernelPackage/crypto-ghash/mediatek/mt7622=$(KernelPackage/crypto-ghash/aarch64-ce)
 
 $(eval $(call KernelPackage,crypto-ghash))
 
