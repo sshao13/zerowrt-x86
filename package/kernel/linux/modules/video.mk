@@ -947,6 +947,23 @@ endef
 
 $(eval $(call KernelPackage,drm-imx-ldb))
 
+define KernelPackage/drm-panel
+  SUBMENU:=$(VIDEO_MENU)
+  TITLE:=DRM panel support
+  HIDDEN:=1
+  DEPENDS:=video-support +kmod-drm +kmod-backlight +kmod-drm-kms-helper
+  KCONFIG:=CONFIG_DRM_PANEL
+  FILES:=$(LINUX_DIR)/drivers/gpu/drm/drm_panel.ko
+  AUTOLOAD:=$(call AutoProbe,drm_panel)
+endef
+
+define KernelPackage/drm-panel/description
+  DRM panel support.
+endef
+
+$(eval $(call KernelPackage,drm-panel))
+
+
 define KernelPackage/drm-panel-mipi-dbi
   SUBMENU:=$(VIDEO_MENU)
   TITLE:=Generic MIPI DBI LCD panel
@@ -985,9 +1002,8 @@ define KernelPackage/drm-panel-simple
   SUBMENU:=$(VIDEO_MENU)
   TITLE:=Simple (non-eDP) TFT panels
   DEPENDS:=@USES_DEVICETREE @USES_PM +kmod-drm +kmod-backlight \
-	+kmod-drm-mipi-dsi +kmod-drm-videomode
-  KCONFIG:=CONFIG_DRM_PANEL_SIMPLE \
-	CONFIG_DRM_PANEL=y
+	+kmod-drm-mipi-dsi +kmod-drm-videomode +kmod-drm-panel
+  KCONFIG:=CONFIG_DRM_PANEL_SIMPLE
   FILES:=$(LINUX_DIR)/drivers/gpu/drm/panel/panel-simple.ko
   AUTOLOAD:=$(call AutoProbe,panel-simple)
 endef
@@ -1002,10 +1018,9 @@ $(eval $(call KernelPackage,drm-panel-simple))
 define KernelPackage/drm-panel-tc358762
   SUBMENU:=$(VIDEO_MENU)
   TITLE:=TC358762 DSI/DPI bridge
-  DEPENDS:=+kmod-drm-kms-helper +kmod-drm-mipi-dsi
+  DEPENDS:=+kmod-drm-kms-helper +kmod-drm-mipi-dsi +kmod-drm-panel
   KCONFIG:=CONFIG_DRM_TOSHIBA_TC358762 \
 	CONFIG_DRM_BRIDGE=y \
-	CONFIG_DRM_PANEL=y \
 	CONFIG_DRM_PANEL_BRIDGE=y
   FILES:= \
 	$(LINUX_DIR)/drivers/gpu/drm/bridge/tc358762.ko
