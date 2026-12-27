@@ -182,7 +182,6 @@ define KernelPackage/crypto-ctr
   DEPENDS:=+kmod-crypto-manager +kmod-crypto-seqiv
   KCONFIG:= \
 	CONFIG_CRYPTO_CTR \
-	CONFIG_CRYPTO_AES_ARM64_CE \
 	CONFIG_CRYPTO_AES_ARM64_CE_BLK
   FILES:=$(LINUX_DIR)/crypto/ctr.ko
   AUTOLOAD:=$(call AutoLoad,09,ctr)
@@ -190,10 +189,8 @@ define KernelPackage/crypto-ctr
 endef
 
 define KernelPackage/crypto-ctr/aarch64-ce
-  FILES+= \
-	$(LINUX_DIR)/arch/arm64/crypto/aes-ce-cipher.ko \
-	$(LINUX_DIR)/arch/arm64/crypto/aes-ce-blk.ko
-  AUTOLOAD+=aes-ce-cipher aes-ce-blk
+  FILES+=$(LINUX_DIR)/arch/arm64/crypto/aes-ce-blk.ko
+  AUTOLOAD+=aes-ce-blk
 endef
 
 KernelPackage/crypto-ctr/qualcommax=$(KernelPackage/crypto-ctr/aarch64-ce)
