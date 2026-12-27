@@ -115,6 +115,9 @@ for (let phy_name, phy in wlan) {
 		if (provision_country)
 			country = provision_country;
 
+		if (!country && band_name != '6g')
+			country = 'CN';
+
 		if (!country && band_name != '2g')
 			defaults = null;
 
@@ -127,17 +130,17 @@ set ${s}.${id}
 set ${s}.band='${band_name}'
 set ${s}.channel='${channel}'
 set ${s}.htmode='${htmode}'
-set ${s}.country='${country || ''}'
+set ${s}.country='${country || "CN"}'
 set ${s}.num_global_macaddr='${num_global_macaddr || ''}'
 
 set ${si}=wifi-iface
 set ${si}.device='${name}'
 set ${si}.network='lan'
 set ${si}.mode='ap'
-set ${si}.ssid='${defaults?.ssid || "OpenWrt"}'
+set ${si}.ssid='${defaults?.ssid || (band_name == "2g" ? "ZeroWrt-2.4G" : band_name == "5g" ? "ZeroWrt-5G" : "ZeroWrt")}'
 set ${si}.encryption='${defaults?.encryption || encryption}'
 set ${si}.key='${defaults?.key || ""}'
-set ${si}.disabled='${defaults ? 0 : 1}'
+set ${si}.disabled='0'
 
 `);
 		config[name] = {};
