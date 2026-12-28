@@ -13,9 +13,15 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  include/linux/soc/qcom/mdt_loader.h |   5 ++
  2 files changed, 110 insertions(+), 5 deletions(-)
 
---- a/drivers/soc/qcom/mdt_loader.c
-+++ b/drivers/soc/qcom/mdt_loader.c
-@@ -18,6 +18,16 @@
+Index: linux-7.4/drivers/soc/qcom/mdt_loader.c
+===================================================================
+--- linux-7.4.orig/drivers/soc/qcom/mdt_loader.c
++++ linux-7.4/drivers/soc/qcom/mdt_loader.c
+@@ -15,9 +15,20 @@
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+ #include <linux/firmware/qcom/qcom_pas.h>
++#include <linux/firmware/qcom/qcom_scm.h>
  #include <linux/sizes.h>
  #include <linux/slab.h>
  #include <linux/soc/qcom/mdt_loader.h>
@@ -32,7 +38,7 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  
  static bool mdt_header_valid(const struct firmware *fw)
  {
-@@ -101,6 +111,56 @@ static ssize_t mdt_load_split_segment(vo
+@@ -101,6 +112,56 @@ static ssize_t mdt_load_split_segment(vo
  	return ret;
  }
  
@@ -89,7 +95,7 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  /**
   * qcom_mdt_get_size() - acquire size of the memory region needed to load mdt
   * @fw:		firmware object for the mdt file
-@@ -333,10 +393,11 @@ static bool qcom_mdt_bins_are_split(cons
+@@ -333,10 +394,11 @@ static bool qcom_mdt_bins_are_split(cons
   *
   * Returns 0 on success, negative errno otherwise.
   */
@@ -105,7 +111,7 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  {
  	const struct elf32_phdr *phdrs;
  	const struct elf32_phdr *phdr;
-@@ -393,6 +454,14 @@ int qcom_mdt_load_no_init(struct device
+@@ -393,6 +455,14 @@ int qcom_mdt_load_no_init(struct device
  		if (!mdt_phdr_loadable(phdr))
  			continue;
  
@@ -120,7 +126,7 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  		offset = phdr->p_paddr - mem_reloc;
  		if (offset < 0 || offset + phdr->p_memsz > mem_size) {
  			dev_err(dev, "segment outside memory range\n");
-@@ -410,7 +479,11 @@ int qcom_mdt_load_no_init(struct device
+@@ -410,7 +480,11 @@ int qcom_mdt_load_no_init(struct device
  
  		ptr = mem_region + offset;
  
@@ -133,7 +139,7 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  			/* Firmware is large enough to be non-split */
  			if (phdr->p_offset + phdr->p_filesz > fw->size) {
  				dev_err(dev, "file %s segment %d would be truncated\n",
-@@ -427,7 +500,7 @@ int qcom_mdt_load_no_init(struct device
+@@ -427,7 +501,7 @@ int qcom_mdt_load_no_init(struct device
  				break;
  		}
  
@@ -142,7 +148,7 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
  			memset(ptr + phdr->p_filesz, 0, phdr->p_memsz - phdr->p_filesz);
  	}
  
-@@ -436,9 +509,46 @@ int qcom_mdt_load_no_init(struct device
+@@ -436,9 +510,46 @@ int qcom_mdt_load_no_init(struct device
  
  	return ret;
  }
@@ -189,8 +195,10 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
   * qcom_mdt_load() - load the firmware which header is loaded as fw
   * @dev:	device handle to associate resources with
   * @fw:		firmware object for the mdt file
---- a/include/linux/soc/qcom/mdt_loader.h
-+++ b/include/linux/soc/qcom/mdt_loader.h
+Index: linux-7.4/include/linux/soc/qcom/mdt_loader.h
+===================================================================
+--- linux-7.4.orig/include/linux/soc/qcom/mdt_loader.h
++++ linux-7.4/include/linux/soc/qcom/mdt_loader.h
 @@ -30,6 +30,11 @@ int qcom_mdt_load_no_init(struct device
  void *qcom_mdt_read_metadata(const struct firmware *fw, size_t *data_len,
  			     const char *fw_name, struct device *dev);

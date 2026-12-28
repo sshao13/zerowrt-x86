@@ -25,8 +25,10 @@ the driver is bound again.
 
 Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 ---
---- a/drivers/pmdomain/qcom/cpr4.c
-+++ b/drivers/pmdomain/qcom/cpr4.c
+Index: linux-7.4/drivers/pmdomain/qcom/cpr4.c
+===================================================================
+--- linux-7.4.orig/drivers/pmdomain/qcom/cpr4.c
++++ linux-7.4/drivers/pmdomain/qcom/cpr4.c
 @@ -28,6 +28,7 @@
  #include <linux/slab.h>
  #include <linux/soc/qcom/smem.h>
@@ -48,7 +50,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  };
  
  static int cpr_populate_ring_osc_idx(struct device *dev,
-@@ -1731,6 +1738,271 @@ static void cpr_open_loop_set_corners(st
+@@ -1731,6 +1738,270 @@ static void cpr_open_loop_set_corners(st
  	}
  }
  
@@ -295,8 +297,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +
 +	ret = bus_register_notifier(&platform_bus_type, &drv->sensor_nb);
 +	if (!ret) {
-+		cdev = devm_thermal_of_cooling_device_register(drv->dev,
-+							       drv->dev->of_node,
++		cdev = devm_thermal_of_cooling_device_register(drv->dev, 0,
 +							       dev_name(drv->dev),
 +							       drv, &cpr_cold_ops);
 +		if (IS_ERR(cdev)) {
@@ -320,7 +321,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  /**
   * cpr_open_loop_corner_init() - Set up the corners of an open-loop rail
   * @thread: Structure holding CPR thread-specific parameters
-@@ -1836,6 +2108,12 @@ static int cpr_open_loop_init(struct cpr
+@@ -1836,6 +2107,12 @@ static int cpr_open_loop_init(struct cpr
  			return ret;
  	}
  
