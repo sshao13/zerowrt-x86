@@ -132,6 +132,7 @@ ALLWIFIBOARDS:= \
 	xiaomi_ax3600 \
 	xiaomi_ax6000 \
 	xiaomi_ax9000 \
+	xiaomi_be6500 \
 	xiaomi_redmi-ax5400 \
 	xunison_exigo-hub-d50-5g \
 	yuncore_ax830 \
@@ -177,6 +178,12 @@ define ipq-wifi-install-ath12-one-to
   $(INSTALL_DATA) $(1) $(2)/lib/firmware/ath12k/$(3)/board-2.bin
 endef
 
+# QCN9274 board data is used by both hardware revisions.
+define ipq-wifi-install-ath12-qcn9274
+  $(call ipq-wifi-install-ath12-one-to,$(1),$(2),QCN9274/hw2.0)
+  $(call ipq-wifi-install-ath12-one-to,$(1),$(2),QCN9274/hw1.0)
+endef
+
 define ipq-wifi-install-one
   $(if $(filter $(suffix $(1)),.QCA4019 .qca4019),\
     $(call ipq-wifi-install-one-to,$(1),$(2),QCA4019/hw1.0),\
@@ -202,10 +209,12 @@ define ipq-wifi-install-one
     $(call ipq-wifi-install-ath11-one-to,$(1),$(2),QCN6122/hw1.0),\
   $(if $(filter $(suffix $(1)),.QCN9074 .qcn9074),\
     $(call ipq-wifi-install-ath11-one-to,$(1),$(2),QCN9074/hw1.0),\
+  $(if $(filter $(suffix $(1)),.IPQ5332 .ipq5332),\
+    $(call ipq-wifi-install-ath12-one-to,$(1),$(2),IPQ5332/hw1.0),\
   $(if $(filter $(suffix $(1)),.QCN9274 .qcn9274),\
-    $(call ipq-wifi-install-ath12-one-to,$(1),$(2),QCN9274/hw2.0),\
+    $(call ipq-wifi-install-ath12-qcn9274,$(1),$(2)),\
     $(error Unrecognized board-file suffix '$(suffix $(1))' for '$(1)')\
-  )))))))))))))
+  ))))))))))))))
 
 endef
 # Blank line required at end of above define due to foreach context
@@ -360,6 +369,7 @@ $(eval $(call generate-ipq-wifi-package,xiaomi_aiot-ac2350,Xiaomi AIoT AC2350))
 $(eval $(call generate-ipq-wifi-package,xiaomi_ax3600,Xiaomi AX3600))
 $(eval $(call generate-ipq-wifi-package,xiaomi_ax6000,Xiaomi AX6000))
 $(eval $(call generate-ipq-wifi-package,xiaomi_ax9000,Xiaomi AX9000))
+$(eval $(call generate-ipq-wifi-package,xiaomi_be6500,Xiaomi BE6500))
 $(eval $(call generate-ipq-wifi-package,xiaomi_redmi-ax5400,Xiaomi Redmi AX5400))
 $(eval $(call generate-ipq-wifi-package,xunison_exigo-hub-d50-5g,Xunison Exigo Hub D50 5G))
 $(eval $(call generate-ipq-wifi-package,yuncore_ax830,Yuncore AX830))

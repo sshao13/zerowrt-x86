@@ -36,6 +36,7 @@ define Device/xiaomi_be6500
 	IMAGE_SIZE := 43008k
 	SOC := ipq5332
 	SUPPORTED_DEVICES += xiaomi,be6500
+	DEVICE_PACKAGES := ipq-wifi-xiaomi_be6500
 	KERNEL_INITRAMFS := kernel-bin | lzma | \
 		fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 64k
 	KERNEL_INITRAMFS_SUFFIX := .itb
