@@ -11,7 +11,7 @@ PKG_NAME:=ath11k-firmware
 PKG_SOURCE_DATE:=2024-10-14
 PKG_SOURCE_VERSION:=15f050122da5ef5bef2cc8c7c19dfb7f98060a49
 PKG_MIRROR_HASH:=e7a89d1570f32552ade539376181494724b5eafb31d00451ff2dcf5a2922a0cb
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://git.codelinaro.org/clo/ath-firmware/ath11k-firmware.git
@@ -42,6 +42,25 @@ define Download/$(ATH11K_LEGACY_FW_NAME)
 endef
 $(eval $(call Download,$(ATH11K_LEGACY_FW_NAME)))
 
+# DD-WRT firmware set used by the qualcommbe IPQ9574/QCN9074 radios;
+# the official set above has no QCN9074 package.
+ATH11K_DDWRT_FW_NAME:=ath11k-firmware-ddwrt
+ATH11K_DDWRT_FW_DATE:=2026-11-25
+ATH11K_DDWRT_FW_VERSION:=2403fedd3c3b2358ad0e13d23bc48a36ccee0bb3
+# Subdir/file naming matches the upstream package so the mirror hash holds.
+ATH11K_DDWRT_FW_SUBDIR:=ath11k-firmware-$(ATH11K_DDWRT_FW_DATE)-$(ATH11K_DDWRT_FW_VERSION)
+ATH11K_DDWRT_FW_SOURCE=$(ATH11K_DDWRT_FW_SUBDIR).tar.zst
+
+define Download/$(ATH11K_DDWRT_FW_NAME)
+	FILE:=$(ATH11K_DDWRT_FW_SOURCE)
+	PROTO:=git
+	URL:=https://github.com/VIKINGYFY/ath11k-firmware-ddwrt.git
+	SOURCE_VERSION:=$(ATH11K_DDWRT_FW_VERSION)
+	MIRROR_HASH:=ff2a7c187421760a87dee1161d5c3a7758ba39be96157dcdaf97de2dd88f2703
+	SUBDIR:=$(ATH11K_DDWRT_FW_SUBDIR)
+endef
+$(eval $(call Download,$(ATH11K_DDWRT_FW_NAME)))
+
 define Package/ath11k-firmware-default
   SECTION:=firmware
   CATEGORY:=Firmware
@@ -67,17 +86,31 @@ $(Package/ath11k-firmware-default)
   LICENSE_FILES:=../$(ATH11K_LEGACY_FW_SUBDIR)/ath11k-firmware/LICENSE.md
 endef
 
+define Package/ath11k-firmware-ipq9574-ddwrt
+$(Package/ath11k-firmware-default)
+  TITLE:=IPQ9574 ath11k firmware DD-WRT
+  URL:=https://github.com/VIKINGYFY/ath11k-firmware-ddwrt
+endef
+
+define Package/ath11k-firmware-qcn9074-ddwrt
+$(Package/ath11k-firmware-default)
+  TITLE:=QCN9074 ath11k firmware DD-WRT
+  URL:=https://github.com/VIKINGYFY/ath11k-firmware-ddwrt
+endef
+
 define Build/Clean
 	$(call Build/Clean/Default,)
 
 	rm -rf \
-		$(BUILD_DIR)/$(ATH11K_LEGACY_FW_SUBDIR)
+		$(BUILD_DIR)/$(ATH11K_LEGACY_FW_SUBDIR) \
+		$(BUILD_DIR)/$(ATH11K_DDWRT_FW_SUBDIR)
 endef
 
 define Build/Prepare
 	$(call Build/Prepare/Default,)
 
 	$(TAR) -C $(BUILD_DIR) -xf $(DL_DIR)/$(ATH11K_LEGACY_FW_SOURCE)
+	$(TAR) -C $(BUILD_DIR) -xf $(DL_DIR)/$(ATH11K_DDWRT_FW_SOURCE)
 endef
 
 define Build/Compile
@@ -117,6 +150,23 @@ define Package/ath11k-firmware-ipq9574/install
 		$(1)/usr/share/licenses/ath11k-firmware-ipq9574/
 endef
 
+# IPQ9574 uses the Q6 and M3 split images through the secure WCSS loader.
+define Package/ath11k-firmware-ipq9574-ddwrt/install
+	$(INSTALL_DIR) $(1)/lib/firmware/ath11k/IPQ9574/hw1.0
+	$(INSTALL_DATA) \
+		$(BUILD_DIR)/$(ATH11K_DDWRT_FW_SUBDIR)/IPQ9574/hw1.0/* \
+		$(1)/lib/firmware/ath11k/IPQ9574/hw1.0/
+endef
+
+define Package/ath11k-firmware-qcn9074-ddwrt/install
+	$(INSTALL_DIR) $(1)/lib/firmware/ath11k/QCN9074/hw1.0
+	$(INSTALL_DATA) \
+		$(BUILD_DIR)/$(ATH11K_DDWRT_FW_SUBDIR)/QCN9074/hw1.0/* \
+		$(1)/lib/firmware/ath11k/QCN9074/hw1.0/
+endef
+
 $(eval $(call BuildPackage,ath11k-firmware-ipq5018-qcn6122))
 $(eval $(call BuildPackage,ath11k-firmware-ipq6018))
 $(eval $(call BuildPackage,ath11k-firmware-ipq9574))
+$(eval $(call BuildPackage,ath11k-firmware-ipq9574-ddwrt))
+$(eval $(call BuildPackage,ath11k-firmware-qcn9074-ddwrt))
