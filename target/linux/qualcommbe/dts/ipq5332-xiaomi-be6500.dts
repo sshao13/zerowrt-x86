@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+
+/dts-v1/;
+
+#include <arm64/qcom/ipq5332.dtsi>
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "Xiaomi BE6500";
+	compatible = "xiaomi,be6500", "qcom,ipq5332-ap-mi01.2", "qcom,ipq5332";
+
+	aliases {
+		led-boot = &led_orange;
+		led-failsafe = &led_orange;
+		led-running = &led_white;
+		led-upgrade = &led_orange;
+
+		serial0 = &blsp1_uart0;
+	};
+
+	chosen {
+		bootargs = "console=ttyMSM0,115200n8 ubi.mtd=rootfs root=/dev/ubiblock0_1 rootfstype=squashfs";
+		stdout-path = "serial0:115200n8";
+	};
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x0 0x40000000 0x0 0x20000000>;
+	};
+
+	reserved-memory {
+		wcnss@4a900000 {
+			reg = <0x0 0x4a900000 0x0 0x02300000>;
+			no-map;
+		};
+
+		m3-dump@4cc00000 {
+			reg = <0x0 0x4cc00000 0x0 0x00100000>;
+			no-map;
+		};
+
+		q6-etr-dump@4cd00000 {
+			reg = <0x0 0x4cd00000 0x0 0x00100000>;
+			no-map;
+		};
+
+		q6-caldb@4ce00000 {
+			reg = <0x0 0x4ce00000 0x0 0x00500000>;
+			no-map;
+		};
+
+		mlo-global@4db00000 {
+			reg = <0x0 0x4db00000 0x0 0x01100000>;
+			no-map;
+		};
+
+		qcn9224-pcie0@4ec00000 {
+			reg = <0x0 0x4ec00000 0x0 0x02500000>;
+			no-map;
+		};
+
+		qcn9224-pcie1@51100000 {
+			reg = <0x0 0x51100000 0x0 0x02500000>;
+			no-map;
+		};
+
+		reserved@54800000 {
+			reg = <0x0 0x54800000 0x0 0x00080000>;
+			no-map;
+		};
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		reset {
+			label = "reset";
+			linux,code = <KEY_RESTART>;
+			gpios = <&tlmm 43 GPIO_ACTIVE_LOW>;
+			debounce-interval = <60>;
+		};
+
+		mesh {
+			label = "mesh";
+			linux,code = <BTN_9>;
+			gpios = <&tlmm 16 GPIO_ACTIVE_LOW>;
+			debounce-interval = <60>;
+		};
+	};
+
+	leds {
+		compatible = "pwm-leds";
+		pinctrl-0 = <&pwm_led_pins>;
+		pinctrl-names = "default";
+
+		led_orange: led-orange {
+			color = <LED_COLOR_ID_ORANGE>;
+			function = LED_FUNCTION_STATUS;
+			pwms = <&pwm 0 50000 0>;
+			max-brightness = <255>;
+		};
+
+		led_white: led-white {
+			color = <LED_COLOR_ID_WHITE>;
+			function = LED_FUNCTION_STATUS;
+			pwms = <&pwm 2 50000 0>;
+			max-brightness = <255>;
+		};
+	};
+};
+
+&blsp1_uart0 {
+	pinctrl-0 = <&serial_0_pins>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+&pwm {
+	status = "okay";
+};
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&tlmm {
+	qspi_pins: qspi-pins {
+		pins = "gpio8", "gpio9", "gpio10", "gpio11";
+		function = "qspi_data";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	qspi_cs_pins: qspi-cs-pins {
+		pins = "gpio12";
+		function = "qspi_cs";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	qspi_clk_pins: qspi-clk-pins {
+		pins = "gpio13";
+		function = "qspi_clk";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	pwm_led_pins: pwm-led-pins {
+		pins = "gpio30", "gpio32";
+		function = "pwm2", "pwm0";
+		drive-strength = <8>;
+	};
+};
+
+&xo_board {
+	clock-frequency = <24000000>;
+};
+
+&qpic_bam {
+	status = "okay";
+};
+
+&qpic_nand {
+	pinctrl-0 = <&qspi_pins>, <&qspi_cs_pins>, <&qspi_clk_pins>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		nand-ecc-engine = <&qpic_nand>;
+		nand-ecc-step-size = <512>;
+		nand-bus-width = <8>;
+
+		partitions {
+			compatible = "qcom,smem-part";
+
+			partition-0-art {
+				label = "0:art";
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					macaddr_art_0: mac-address@0 {
+						compatible = "mac-base";
+						reg = <0x0 0x6>;
+						#nvmem-cell-cells = <1>;
+					};
+
+					macaddr_art_6: mac-address@6 {
+						compatible = "mac-base";
+						reg = <0x6 0x6>;
+						#nvmem-cell-cells = <1>;
+					};
+
+					macaddr_art_c: mac-address@c {
+						compatible = "mac-base";
+						reg = <0xc 0x6>;
+						#nvmem-cell-cells = <1>;
+					};
+				};
+			};
+		};
+	};
+};

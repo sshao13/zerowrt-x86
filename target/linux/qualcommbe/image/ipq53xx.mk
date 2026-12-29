@@ -21,3 +21,21 @@ define Build/fit-inline-rootfs
 	[ "$$(( $$rootfs_offset % 4096 ))" -eq 0 ] || { echo "SquashFS is misaligned in $@"; exit 1; }; \
 	rm -f $@.dtb $@.kernel
 endef
+
+define Device/xiaomi_be6500
+	$(call Device/FitImageLzma)
+	$(call Device/UbiFit)
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := BE6500
+	DEVICE_DTS := ipq5332-xiaomi-be6500
+	DEVICE_DTS_CONFIG := config@mi01.2
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	IMAGE_SIZE := 43008k
+	SOC := ipq5332
+	SUPPORTED_DEVICES += xiaomi,be6500
+	KERNEL_INITRAMFS := kernel-bin | lzma | \
+		fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 64k
+	KERNEL_INITRAMFS_SUFFIX := .itb
+endef
+TARGET_DEVICES += xiaomi_be6500
