@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/*
+ * Based on the VIKINGYFY immortalwrt (owrt) IPQ5332 device trees;
+ * adapted to OpenWrt DTS conventions for ZeroWrt.
+ */
 
 /dts-v1/;
 
@@ -75,9 +79,9 @@
 };
 
 &mdio {
-	status = "okay";
 	/* The active vendor Linux DT resets QCA8386 through GPIO45. */
 	phy-reset-gpios = <&tlmm 45 GPIO_ACTIVE_LOW>;
+	status = "okay";
 };
 
 &qca8386_port1 {
@@ -105,10 +109,9 @@
 };
 
 &qpic_nand {
-	status = "okay";
-
 	pinctrl-0 = <&qspi_pins>;
 	pinctrl-names = "default";
+	status = "okay";
 
 	flash@0 {
 		compatible = "spi-nand";

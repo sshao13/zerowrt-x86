@@ -14,19 +14,9 @@ Merged from:
 
 Signed-off-by: ViKing <viking.yfy@qq.com>
 
-Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
-===================================================================
---- linux-7.4.orig/drivers/net/phy/qcom/qca808x.c
-+++ linux-7.4/drivers/net/phy/qcom/qca808x.c
-@@ -181,10 +181,15 @@ struct qca808x_priv {
- 	int led_polarity_mode;
- 	int channel_id;
- 	u8 phy_index;
-+	struct clk *mac_tx_clk;
-+	struct clk *mac_rx_clk;
-+	struct clk *gephy_tx_clk;
-+	struct clk *gephy_rx_clk;
- 	struct qcom_phy_hw_stats hw_stats;
+--- a/drivers/net/phy/qcom/qca808x.c
++++ b/drivers/net/phy/qcom/qca808x.c
+@@ -195,6 +195,7 @@ struct qca808x_priv {
  };
  
  struct qca808x_shared_priv {
@@ -34,7 +24,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  	int package_mode;
  	int phy_addr[4];
  	struct clk *clk[PACKAGE_CLK_MAX];
-@@ -956,7 +961,12 @@ static void qca808x_get_phy_stats(struct
+@@ -963,7 +964,12 @@ static void qca808x_get_phy_stats(struct
  
  static int qca8084_package_clock_init(struct qca808x_shared_priv *shared_priv)
  {
@@ -48,7 +38,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  
  	/* Configure clock rate 312.5MHZ for the PHY package
  	 * APB bridge clock tree.
-@@ -965,46 +975,25 @@ static int qca8084_package_clock_init(st
+@@ -972,46 +978,25 @@ static int qca8084_package_clock_init(st
  	if (ret)
  		return ret;
  
@@ -111,7 +101,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  }
  
  static int qca8084_phy_package_config_init_once(struct phy_device *phydev)
-@@ -1057,12 +1046,59 @@ static int qca8084_phy_package_config_in
+@@ -1089,12 +1074,59 @@ static int qca8084_phy_package_config_in
  	return qca8084_package_clock_init(shared_priv);
  }
  
@@ -173,51 +163,50 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  		if (ret)
  			return ret;
  	}
-@@ -1094,8 +1130,40 @@ static int qca8084_config_init(struct ph
- static void qca8084_link_change_notify(struct phy_device *phydev)
- {
- 	struct qca808x_shared_priv *shared_priv;
-+	unsigned long rate;
- 	int ret;
- 
-+	if (phydev->link) {
-+		switch (phydev->speed) {
-+		case SPEED_2500:
-+			rate = 312500000;
-+			break;
-+		case SPEED_1000:
-+			rate = 125000000;
-+			break;
-+		case SPEED_100:
-+			rate = 25000000;
-+			break;
-+		case SPEED_10:
-+			rate = 2500000;
-+			break;
-+		default:
-+			return;
-+		}
+@@ -1164,20 +1196,26 @@ static void qca8084_link_change_notify(s
+ 				   phydev->speed);
+ 			return;
+ 		}
 +	} else if (of_property_read_bool(phy_package_get_node(phydev),
 +					 "qcom,pcs1-sgmii-plus")) {
 +		rate = 125000000;
 +	} else {
 +		goto reset_fifo;
 +	}
-+	ret = qca8084_mac_clock_set(phydev, rate);
-+	if (ret) {
-+		phydev_err(phydev, "Setting switch MAC clock to %lu failed: %pe\n",
-+			   rate, ERR_PTR(ret));
-+		return;
-+	}
-+reset_fifo:
+ 
+-		for (i = 0; i < ARRAY_SIZE(mac_clks); i++) {
+-			if (!mac_clks[i])
+-				continue;
+-
+-			ret = clk_set_rate(mac_clks[i], rate);
+-			if (ret) {
+-				phydev_err(phydev,
+-					   "Setting switch MAC clock to %lu failed: %pe\n",
+-					   rate, ERR_PTR(ret));
+-				return;
+-			}
++	for (i = 0; i < ARRAY_SIZE(mac_clks); i++) {
++		if (!mac_clks[i])
++			continue;
 +
++		ret = clk_set_rate(mac_clks[i], rate);
++		if (ret) {
++			phydev_err(phydev,
++				   "Setting switch MAC clock to %lu failed: %pe\n",
++				   rate, ERR_PTR(ret));
++			return;
+ 		}
+ 	}
++reset_fifo:
+ 
  	/* Assert the FIFO between PHY and MAC. */
  	ret = phy_modify(phydev, QCA8084_FIFO_CONTROL,
- 			 QCA8084_FIFO_MAC_2_PHY | QCA8084_FIFO_PHY_2_MAC,
-@@ -1301,6 +1369,23 @@ static int qca8084_probe(struct phy_devi
- 		return dev_err_probe(dev, PTR_ERR(clk),
- 				     "Enable PHY clock failed\n");
- 
+@@ -1404,6 +1442,23 @@ static int qca8084_probe(struct phy_devi
+ 	priv->gephy_rx_clk = devm_clk_get_optional_enabled(dev, "gephy_rx");
+ 	if (IS_ERR(priv->gephy_rx_clk))
+ 		return dev_err_probe(dev, PTR_ERR(priv->gephy_rx_clk),
++				     "Enable GEPHY RX clock failed\n");
++
 +	priv->mac_tx_clk = devm_clk_get_optional_enabled(dev, "mac_tx");
 +	if (IS_ERR(priv->mac_tx_clk))
 +		return dev_err_probe(dev, PTR_ERR(priv->mac_tx_clk),
@@ -233,8 +222,6 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
 +	priv->gephy_rx_clk = devm_clk_get_optional_enabled(dev, "gephy_rx");
 +	if (IS_ERR(priv->gephy_rx_clk))
 +		return dev_err_probe(dev, PTR_ERR(priv->gephy_rx_clk),
-+				     "Enable GEPHY RX clock failed\n");
-+
+ 				     "Enable GEPHY RX clock failed\n");
+ 
  	/* De-assert PHY reset after the clock of PHY enabled. */
- 	rstc = devm_reset_control_get_exclusive(dev, NULL);
- 	if (IS_ERR(rstc))

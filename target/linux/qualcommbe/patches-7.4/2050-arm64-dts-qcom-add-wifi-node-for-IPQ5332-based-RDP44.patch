@@ -24,10 +24,8 @@ Signed-off-by: Raj Kumar Bhagat <quic_rajkbhag@quicinc.com>
 Signed-off-by: ViKing <viking.yfy@qq.com>
 
 ---
-Index: linux-7.4/arch/arm64/boot/dts/qcom/ipq5332-rdp441.dts
-===================================================================
---- linux-7.4.orig/arch/arm64/boot/dts/qcom/ipq5332-rdp441.dts
-+++ linux-7.4/arch/arm64/boot/dts/qcom/ipq5332-rdp441.dts
+--- a/arch/arm64/boot/dts/qcom/ipq5332-rdp441.dts
++++ b/arch/arm64/boot/dts/qcom/ipq5332-rdp441.dts
 @@ -2,7 +2,7 @@
  /*
   * IPQ5332 AP-MI01.2 board device tree source
@@ -57,11 +55,9 @@ Index: linux-7.4/arch/arm64/boot/dts/qcom/ipq5332-rdp441.dts
 +	qcom,rproc = <&q6v5_wcss>;
 +	status = "okay";
 +};
-Index: linux-7.4/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-===================================================================
---- linux-7.4.orig/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-+++ linux-7.4/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -962,6 +962,121 @@
+--- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
++++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
+@@ -1029,6 +1029,121 @@
  			};
  		};
  

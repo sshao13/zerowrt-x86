@@ -23,7 +23,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
 ---
 --- a/drivers/net/ethernet/qualcomm/ppe/edma.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/edma.c
-@@ -399,6 +399,14 @@ static int edma_irq_register(void)
+@@ -454,6 +454,14 @@ static int edma_irq_register(void)
  			goto txcmpl_ring_intr_req_fail;
  		}
  
@@ -38,7 +38,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  		pr_debug("TXCMPL ring: %d IRQ:%d request success: %s\n",
  			 txcmpl->ring_start + i,
  			 edma_ctx->intr_info.intr_txcmpl[i],
-@@ -477,6 +485,7 @@ rxdesc_ring_irq_name_alloc_fail:
+@@ -532,6 +540,7 @@ rxdesc_ring_irq_name_alloc_fail:
  rxdesc_irq_name_alloc_fail:
  	for (i = 0; i < txcmpl->num_rings; i++) {
  		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);
@@ -46,7 +46,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  		free_irq(edma_ctx->intr_info.intr_txcmpl[i],
  			 (void *)&edma_ctx->txcmpl_rings[i]);
  	}
-@@ -797,6 +806,7 @@ void edma_destroy(struct ppe_device *ppe
+@@ -850,6 +859,7 @@ void edma_destroy(struct ppe_device *ppe
  	/* Free IRQ for Tx cmpl rings. */
  	for (i = 0; i < txcmpl->num_rings; i++) {
  		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);

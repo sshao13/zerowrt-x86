@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/*
+ * Based on the VIKINGYFY immortalwrt (owrt) IPQ5332 device trees;
+ * adapted to OpenWrt DTS conventions for ZeroWrt.
+ */
 
 #include "ipq5332.dtsi"
 
@@ -24,10 +28,10 @@
 };
 
 &blsp1_uart0 {
-	status = "okay";
-
 	pinctrl-0 = <&serial_0_pins>;
 	pinctrl-names = "default";
+
+	status = "okay";
 };
 
 &sleep_clk {

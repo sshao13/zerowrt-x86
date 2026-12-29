@@ -17,10 +17,8 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
  arch/arm64/boot/dts/qcom/ipq5332.dtsi | 64 ++++++++++++++++++++++++++-
  1 file changed, 63 insertions(+), 1 deletion(-)
 
-Index: linux-7.4/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-===================================================================
---- linux-7.4.orig/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-+++ linux-7.4/arch/arm64/boot/dts/qcom/ipq5332.dtsi
+--- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
++++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 @@ -172,6 +172,35 @@
  
  			hwlocks = <&tcsr_mutex 3>;
@@ -57,7 +55,7 @@ Index: linux-7.4/arch/arm64/boot/dts/qcom/ipq5332.dtsi
  	};
  
  	soc@0 {
-@@ -933,6 +962,39 @@
+@@ -967,6 +996,39 @@
  			};
  		};
  

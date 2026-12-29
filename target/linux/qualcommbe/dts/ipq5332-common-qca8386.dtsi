@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/*
+ * Based on the VIKINGYFY immortalwrt (owrt) IPQ5332 device trees;
+ * adapted to OpenWrt DTS conventions for ZeroWrt.
+ */
 
 /*
  * QCA8386 with a 2.5G PCS1 CPU link and symmetric PAUSE.
