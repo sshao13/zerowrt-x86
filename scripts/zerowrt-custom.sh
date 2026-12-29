@@ -17,9 +17,18 @@ fi
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 
+# Upstream "video" feed ships Qt5/Qt6 desktop packages whose Kconfig has
+# recursive dependencies (qt5base-gui / qt6base-plugin-platforms-eglfs),
+# which makes `make defconfig` fail with exit code 1. Router images do not
+# need those packages; drop only the generated symlink dir, never the feed
+# source or feeds.conf.default, so upstream sync stays conflict-free.
+rm -rf package/feeds/video
+
 # 2) Apply our config on top of the freshly synced source tree.
 cp config/x86_64.config .config
-yes '' | make defconfig
+# make defconfig is non-interactive; avoid `yes '' |` which triggers SIGPIPE
+# under `set -o pipefail` ("yes: standard output: Broken pipe").
+make defconfig
 
 # 3) Fail fast if a key symbol was silently dropped by upstream changes.
 for symbol in \
