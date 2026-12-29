@@ -84,16 +84,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  	if (val & QCA808X_LED_TX_BLINK)
  		set_bit(TRIGGER_NETDEV_TX, rules);
  	if (val & QCA808X_LED_RX_BLINK)
-@@ -817,6 +818,8 @@ static int qca808x_led_polarity_set(stru
- 
- 	for_each_set_bit(mode, &modes, __PHY_LED_MODES_NUM) {
- 		switch (mode) {
-+		case PHY_LED_ACTIVE_HIGH:
-+			break;
- 		case PHY_LED_ACTIVE_LOW:
- 			active_low = true;
- 			break;
-@@ -847,6 +850,94 @@ static int qca808x_led_polarity_set(stru
+@@ -847,6 +848,94 @@ static int qca808x_led_polarity_set(stru
  			      active_low ? 0 : QCA808X_LED_ACTIVE_HIGH);
  }
  
@@ -188,7 +179,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  static int qca808x_update_stats(struct phy_device *phydev)
  {
  	struct qca808x_priv *priv = phydev->priv;
-@@ -1109,6 +1200,7 @@ static int qca8084_phy_package_probe_onc
+@@ -1109,6 +1198,7 @@ static int qca8084_phy_package_probe_onc
  		return ret;
  
  	shared_priv = phy_package_get_priv(phydev);
@@ -196,7 +187,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  	for (i = 0; i < ARRAY_SIZE(qca8084_package_clk_name); i++) {
  		clk = of_clk_get_by_name(np, qca8084_package_clk_name[i]);
  		if (IS_ERR(clk)) {
-@@ -1172,10 +1264,11 @@ static void qca8084_phy_package_remove_o
+@@ -1172,10 +1262,11 @@ static void qca8084_phy_package_remove_o
  static int qca8084_probe(struct phy_device *phydev)
  {
  	struct qca808x_shared_priv *shared_priv;
@@ -209,7 +200,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  
  	ret = devm_of_phy_package_join(dev, phydev, sizeof(*shared_priv));
  	if (ret)
-@@ -1191,6 +1284,15 @@ static int qca8084_probe(struct phy_devi
+@@ -1191,6 +1282,15 @@ static int qca8084_probe(struct phy_devi
  	if (ret)
  		return ret;
  
@@ -225,7 +216,7 @@ Index: linux-7.4/drivers/net/phy/qcom/qca808x.c
  	/* Enable clock of PHY device, so that the PHY register
  	 * can be accessed to get PHY features.
  	 */
-@@ -1271,6 +1373,12 @@ static struct phy_driver qca808x_driver[
+@@ -1271,6 +1371,12 @@ static struct phy_driver qca808x_driver[
  	.link_change_notify	= qca8084_link_change_notify,
  	.probe			= qca8084_probe,
  	.remove			= qca8084_remove,
