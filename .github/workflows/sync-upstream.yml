@@ -1,0 +1,46 @@
+# Keep this fork's kernel-7.4 branch in sync with zerowrt/zerowrt.
+# All local customizations live in new files only (config/x86_64.config,
+# scripts/, this workflow), so upstream merges never conflict.
+name: Sync upstream zerowrt/zerowrt
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-kernel-7.4
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge upstream kernel-7.4
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          ref: kernel-7.4
+          fetch-depth: 0
+
+      - name: Merge upstream
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/zerowrt/zerowrt.git
+          git fetch upstream kernel-7.4
+          upstream_sha="$(git rev-parse upstream/kernel-7.4)"
+          echo "upstream/kernel-7.4 = $upstream_sha"
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "Already up to date with upstream."
+            exit 0
+          fi
+          # Fast-forward when possible, otherwise a conflict-free three-way merge
+          # (local changes are additions only, so upstream files are untouched).
+          git merge --ff-only upstream/kernel-7.4 || git merge --no-edit upstream/kernel-7.4
+          git push origin HEAD:kernel-7.4
+          echo "Synced to $upstream_sha"
