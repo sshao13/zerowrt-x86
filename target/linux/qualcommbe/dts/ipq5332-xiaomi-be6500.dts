@@ -2,27 +2,27 @@
 
 /dts-v1/;
 
-#include <arm64/qcom/ipq5332.dtsi>
-
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/leds/common.h>
 
+#include "ipq5332.dtsi"
+
 / {
 	model = "Xiaomi BE6500";
-	compatible = "xiaomi,be6500", "qcom,ipq5332-ap-mi01.2", "qcom,ipq5332";
+	compatible = "xiaomi,be6500", "qcom,ipq5332";
 
 	aliases {
+		serial0 = &blsp1_uart0;
+
 		led-boot = &led_orange;
 		led-failsafe = &led_orange;
 		led-running = &led_white;
 		led-upgrade = &led_orange;
-
-		serial0 = &blsp1_uart0;
 	};
 
 	chosen {
-		bootargs = "console=ttyMSM0,115200n8 ubi.mtd=rootfs root=/dev/ubiblock0_1 rootfstype=squashfs";
+		bootargs-append = " root=/dev/ubiblock0_1";
 		stdout-path = "serial0:115200n8";
 	};
 
@@ -122,43 +122,6 @@
 	status = "okay";
 };
 
-&sleep_clk {
-	clock-frequency = <32000>;
-};
-
-&tlmm {
-	qspi_pins: qspi-pins {
-		pins = "gpio8", "gpio9", "gpio10", "gpio11";
-		function = "qspi_data";
-		drive-strength = <8>;
-		bias-pull-down;
-	};
-
-	qspi_cs_pins: qspi-cs-pins {
-		pins = "gpio12";
-		function = "qspi_cs";
-		drive-strength = <8>;
-		bias-pull-up;
-	};
-
-	qspi_clk_pins: qspi-clk-pins {
-		pins = "gpio13";
-		function = "qspi_clk";
-		drive-strength = <8>;
-		bias-pull-down;
-	};
-
-	pwm_led_pins: pwm-led-pins {
-		pins = "gpio30", "gpio32";
-		function = "pwm2", "pwm0";
-		drive-strength = <8>;
-	};
-};
-
-&xo_board {
-	clock-frequency = <24000000>;
-};
-
 &qpic_bam {
 	status = "okay";
 };
@@ -171,8 +134,6 @@
 	flash@0 {
 		compatible = "spi-nand";
 		reg = <0>;
-		#address-cells = <1>;
-		#size-cells = <1>;
 		nand-ecc-engine = <&qpic_nand>;
 		nand-ecc-step-size = <512>;
 		nand-bus-width = <8>;
@@ -210,4 +171,41 @@
 			};
 		};
 	};
+};
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&tlmm {
+	qspi_pins: qspi-pins {
+		pins = "gpio8", "gpio9", "gpio10", "gpio11";
+		function = "qspi_data";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	qspi_cs_pins: qspi-cs-pins {
+		pins = "gpio12";
+		function = "qspi_cs";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	qspi_clk_pins: qspi-clk-pins {
+		pins = "gpio13";
+		function = "qspi_clk";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	pwm_led_pins: pwm-led-pins {
+		pins = "gpio30", "gpio32";
+		function = "pwm2", "pwm0";
+		drive-strength = <8>;
+	};
+};
+
+&xo_board {
+	clock-frequency = <24000000>;
 };

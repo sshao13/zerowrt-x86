@@ -1,3 +1,5 @@
+DTS_DIR := $(DTS_DIR)/qcom
+
 define Build/fit-inline-rootfs
 	rm -f $@.dtb $@.kernel
 	cp $@ $@.kernel
