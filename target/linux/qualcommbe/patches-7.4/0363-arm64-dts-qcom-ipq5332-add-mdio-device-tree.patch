@@ -14,7 +14,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
 
 --- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -803,6 +803,16 @@
+@@ -871,6 +871,16 @@
  				ranges;
  			};
  		};

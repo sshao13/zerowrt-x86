@@ -78,7 +78,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  static const struct ppe_scheduler_port_config ppe_port_sch_config[] = {
  	{
  		.port		= 0,
-@@ -2271,6 +2323,12 @@ static int ppe_config_scheduler(struct p
+@@ -2272,6 +2324,12 @@ static int ppe_config_scheduler(struct p
  		qm_cfg = ipq5424_ppe_sch_qm_config;
  		qm_count = ARRAY_SIZE(ipq5424_ppe_sch_qm_config);
  		break;

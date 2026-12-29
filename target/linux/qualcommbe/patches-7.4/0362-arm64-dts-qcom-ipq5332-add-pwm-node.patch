@@ -18,8 +18,8 @@ Signed-off-by: George Moussalem <george.moussalem@outlook.com>
 
 --- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -334,6 +334,16 @@
- 			reg = <0x01937000 0x21000>;
+@@ -371,6 +371,16 @@
+ 			status = "disabled";
  		};
  
 +		pwm: pwm@1941010 {

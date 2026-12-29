@@ -49,7 +49,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  /* PPE scheduler configuration for BM includes multiple entries. Each entry
   * indicates the primary port to be assigned the buffers for the ingress or
   * to release the buffers for the egress. Backup port ID will be used when
-@@ -2012,6 +2039,11 @@ static int ppe_config_qm(struct ppe_devi
+@@ -2013,6 +2040,11 @@ static int ppe_config_qm(struct ppe_devi
  		queue_cfg = ipq5424_ppe_qm_queue_config;
  		queue_cfg_count = ARRAY_SIZE(ipq5424_ppe_qm_queue_config);
  		break;

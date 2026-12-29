@@ -419,7 +419,7 @@ Signed-off-by: Luo Jie <quic_luoj@quicinc.com>
  #endif /* _QCA8084_SERDES_H_ */
 --- a/drivers/net/phy/qcom/qca808x.c
 +++ b/drivers/net/phy/qcom/qca808x.c
-@@ -947,6 +947,14 @@ static int qca8084_phy_package_config_in
+@@ -952,6 +952,14 @@ static int qca8084_phy_package_config_in
  
  	usleep_range(10000, 11000);
  
@@ -434,7 +434,7 @@ Signed-off-by: Luo Jie <quic_luoj@quicinc.com>
  	/* Initialize the PHY package clock and reset, which is the
  	 * necessary config sequence after GPIO reset on the PHY package.
  	 */
-@@ -1185,6 +1193,9 @@ static int qca8084_probe(struct phy_devi
+@@ -1190,6 +1198,9 @@ static int qca8084_probe(struct phy_devi
  
  static void qca8084_remove(struct phy_device *phydev)
  {

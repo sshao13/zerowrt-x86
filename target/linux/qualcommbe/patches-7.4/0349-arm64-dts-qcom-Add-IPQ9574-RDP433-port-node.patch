@@ -19,10 +19,11 @@ Signed-off-by: Alexandru Gagniuc <mr.nuke.me@gmail.com>
 
 --- a/arch/arm64/boot/dts/qcom/ipq9574-rdp433.dts
 +++ b/arch/arm64/boot/dts/qcom/ipq9574-rdp433.dts
-@@ -55,6 +55,46 @@
+@@ -19,3 +19,171 @@
+ &qpic_nand {
  	status = "okay";
  };
- 
++
 +&mdio {
 +	reset-gpios = <&tlmm 60 GPIO_ACTIVE_LOW>;
 +	clock-frequency = <6250000>;
@@ -63,13 +64,6 @@ Signed-off-by: Alexandru Gagniuc <mr.nuke.me@gmail.com>
 +	};
 +};
 +
- &tlmm {
- 
- 	pcie1_default: pcie1-default-state {
-@@ -129,3 +169,130 @@
- 		};
- 	};
- };
 +
 +&qcom_ppe {
 +	ethernet-ports {

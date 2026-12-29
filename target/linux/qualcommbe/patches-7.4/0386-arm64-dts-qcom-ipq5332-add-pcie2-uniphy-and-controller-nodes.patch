@@ -18,7 +18,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
 
 --- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -315,6 +315,34 @@
+@@ -342,6 +342,34 @@
  			status = "disabled";
  		};
  
@@ -53,7 +53,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  		tlmm: pinctrl@1000000 {
  			compatible = "qcom,ipq5332-tlmm";
  			reg = <0x01000000 0x300000>;
-@@ -342,8 +370,8 @@
+@@ -369,8 +397,8 @@
  			clocks = <&xo_board>,
  				 <&sleep_clk>,
  				 <&pcie1_phy>,
@@ -64,7 +64,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  		};
  
  		tcsr_mutex: hwlock@1905000 {
-@@ -741,6 +769,110 @@
+@@ -811,6 +839,110 @@
  			};
  		};
  

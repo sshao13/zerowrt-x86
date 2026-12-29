@@ -17,10 +17,10 @@ v5: Remove #power-domain-cells
 
 --- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -16,6 +16,18 @@
- 	#size-cells = <2>;
+@@ -23,6 +23,18 @@
+ 			#clock-cells = <0>;
+ 		};
  
- 	clocks {
 +		cmn_pll_nss_200m_clk: cmn-pll-nss-200m-clk {
 +			compatible = "fixed-clock";
 +			clock-frequency = <200000000>;
@@ -36,7 +36,7 @@ v5: Remove #power-domain-cells
  		sleep_clk: sleep-clk {
  			compatible = "fixed-clock";
  			#clock-cells = <0>;
-@@ -813,6 +825,22 @@
+@@ -881,6 +893,22 @@
  			clock-names = "gcc_mdio_ahb_clk";
  			status = "disabled";
  		};

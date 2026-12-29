@@ -15,15 +15,15 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
 
 --- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -7,6 +7,7 @@
- 
+@@ -8,6 +8,7 @@
  #include <dt-bindings/clock/qcom,apss-ipq.h>
+ #include <dt-bindings/clock/qcom,ipq5332-cmn-pll.h>
  #include <dt-bindings/clock/qcom,ipq5332-gcc.h>
 +#include <dt-bindings/clock/qcom,ipq5332-nsscc.h>
  #include <dt-bindings/interconnect/qcom,ipq5332.h>
  #include <dt-bindings/interrupt-controller/arm-gic.h>
  
-@@ -445,6 +446,128 @@
+@@ -515,6 +516,128 @@
  			status = "disabled";
  		};
  
@@ -152,7 +152,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  		usb: usb@8af8800 {
  			compatible = "qcom,ipq5332-dwc3", "qcom,dwc3";
  			reg = <0x08af8800 0x400>;
-@@ -832,10 +955,10 @@
+@@ -900,10 +1023,10 @@
  			clocks = <&cmn_pll_nss_200m_clk>,
  				 <&cmn_pll_nss_300m_clk>,
  				 <&gcc GPLL0_OUT_AUX>,

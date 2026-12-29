@@ -190,7 +190,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  }
 --- a/arch/arm64/boot/dts/qcom/ipq5332.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq5332.dtsi
-@@ -276,6 +276,10 @@
+@@ -303,6 +303,10 @@
  				 <&gcc GCC_PCIE3X1_PHY_AHB_CLK_ARES>,
  				 <&gcc GCC_PCIE3X1_0_PHY_PHY_BCR>;
  
@@ -201,7 +201,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  			#clock-cells = <0>;
  
  			#phy-cells = <0>;
-@@ -289,6 +293,8 @@
+@@ -316,6 +320,8 @@
  			compatible = "qcom,ipq5332-uniphy-pcie-phy";
  			reg = <0x004b1000 0x1000>;
  
@@ -210,7 +210,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  			clocks = <&gcc GCC_PCIE3X2_PIPE_CLK>,
  				 <&gcc GCC_PCIE3X2_PHY_AHB_CLK>;
  
-@@ -296,6 +302,10 @@
+@@ -323,6 +329,10 @@
  				 <&gcc GCC_PCIE3X2_PHY_AHB_CLK_ARES>,
  				 <&gcc GCC_PCIE3X2PHY_PHY_BCR>;
  

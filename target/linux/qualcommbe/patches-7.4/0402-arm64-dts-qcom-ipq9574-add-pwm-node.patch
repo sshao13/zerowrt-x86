@@ -18,8 +18,8 @@ Reviewed-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
 
 --- a/arch/arm64/boot/dts/qcom/ipq9574.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq9574.dtsi
-@@ -469,6 +469,16 @@
- 			reg = <0x01937000 0x21000>;
+@@ -475,6 +475,16 @@
+ 			status = "disabled";
  		};
  
 +		pwm: pwm@1941010 {

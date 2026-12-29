@@ -646,7 +646,7 @@ Signed-off-by: Alexandru Gagniuc <mr.nuke.me@gmail.com>
  #include "ppe.h"
  #include "ppe_config.h"
  #include "ppe_debugfs.h"
-@@ -293,10 +294,16 @@ static int qcom_ppe_probe(struct platfor
+@@ -290,10 +291,16 @@ static int qcom_ppe_probe(struct platfor
  	if (ret)
  		return dev_err_probe(dev, ret, "PPE HW config failed\n");
  
@@ -664,7 +664,7 @@ Signed-off-by: Alexandru Gagniuc <mr.nuke.me@gmail.com>
  
  	ppe_debugfs_setup(ppe_dev);
  	platform_set_drvdata(pdev, ppe_dev);
-@@ -311,6 +318,7 @@ static void qcom_ppe_remove(struct platf
+@@ -308,6 +315,7 @@ static void qcom_ppe_remove(struct platf
  	ppe_dev = platform_get_drvdata(pdev);
  	ppe_debugfs_teardown(ppe_dev);
  	ppe_port_mac_deinit(ppe_dev);

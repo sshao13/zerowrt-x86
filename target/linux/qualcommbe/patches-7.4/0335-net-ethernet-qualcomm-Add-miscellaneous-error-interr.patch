@@ -714,7 +714,7 @@ Signed-off-by: Alexandru Gagniuc <mr.nuke.me@gmail.com>
 +	}
  
  	for (i = 0; i < ARRAY_SIZE(debugfs_files); i++) {
- 		entry = devm_kzalloc(ppe_dev->dev, sizeof(*entry), GFP_KERNEL);
+ 		entry = devm_kzalloc_obj(ppe_dev->dev, *entry);
 @@ -838,6 +843,14 @@ void ppe_debugfs_setup(struct ppe_device
  				    ppe_dev->debugfs_root, entry,
  				    &ppe_packet_counter_fops);

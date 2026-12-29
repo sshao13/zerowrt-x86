@@ -58,7 +58,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  /* QM fetches the packet from PPE buffer management for transmitting the
   * packet out. The QM group configuration limits the total number of buffers
   * enqueued by all PPE hardware queues.
-@@ -1919,6 +1950,11 @@ static int ppe_config_bm(struct ppe_devi
+@@ -1920,6 +1951,11 @@ static int ppe_config_bm(struct ppe_devi
  		port_cfg_cnt = ARRAY_SIZE(ipq5424_ppe_bm_port_config);
  		group_cfg = ipq5424_ppe_bm_group_config;
  		break;

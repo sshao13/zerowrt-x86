@@ -63,8 +63,8 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  static const struct regmap_range ppe_readable_ranges[] = {
  	regmap_reg_range(0x0, 0x1ff),		/* Global */
  	regmap_reg_range(0x400, 0x5ff),		/* LPI CSR */
-@@ -191,6 +217,37 @@ static const struct regmap_config regmap
- 	.fast_io = true,
+@@ -189,6 +215,37 @@ static const struct regmap_config regmap
+ 	.max_register = 0xbef800,
  };
  
 +/* For IPQ5332, there are only two Ethernet ports, the register space of
@@ -101,7 +101,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  static int ppe_clock_init_and_reset(struct ppe_device *ppe_dev,
  				    const struct ppe_of_data *data)
  {
-@@ -223,9 +280,9 @@ static int ppe_clock_init_and_reset(stru
+@@ -221,9 +278,9 @@ static int ppe_clock_init_and_reset(stru
  	if (ret)
  		return ret;
  
@@ -114,7 +114,7 @@ Signed-off-by: Til Kaiser <mail@tk154.de>
  	 */
  	clk = devm_clk_get(dev, "ppe");
  	if (IS_ERR(clk))
-@@ -339,9 +396,19 @@ static const struct ppe_of_data ipq5424_
+@@ -336,9 +393,19 @@ static const struct ppe_of_data ipq5424_
  	.num_icc_paths = ARRAY_SIZE(ipq5424_ppe_icc_data),
  };
  
