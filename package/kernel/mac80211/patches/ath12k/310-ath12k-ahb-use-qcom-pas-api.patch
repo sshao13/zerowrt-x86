@@ -10,7 +10,7 @@ Signed-off-by: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
 --- a/drivers/net/wireless/ath/ath12k/ahb.c
 +++ b/drivers/net/wireless/ath/ath12k/ahb.c
 @@ -5,7 +5,7 @@
- // SPDX-License-Identifier: BSD-3-Clause
+  */
  
  #include <linux/dma-mapping.h>
 -#include <linux/firmware/qcom/qcom_scm.h>
@@ -18,7 +18,7 @@ Signed-off-by: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
  #include <linux/of.h>
  #include <linux/of_device.h>
  #include <linux/platform_device.h>
-@@ -420,7 +420,7 @@ static int ath12k_ahb_power_up(struct at
+@@ -446,7 +446,7 @@ static int ath12k_ahb_power_up(struct at
  
  	if (ab_ahb->scm_auth_enabled) {
  		/* Authenticate FW image using peripheral ID */
@@ -27,7 +27,7 @@ Signed-off-by: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
  		if (ret) {
  			ath12k_err(ab, "failed to boot the remote processor %d\n", ret);
  			goto err_fw2;
-@@ -485,7 +485,7 @@ static void ath12k_ahb_power_down(struct
+@@ -511,7 +511,7 @@ static void ath12k_ahb_power_down(struct
  		pasid = (u32_encode_bits(ab_ahb->userpd_id, ATH12K_USERPD_ID_MASK)) |
  			 ATH12K_AHB_UPD_SWID;
  		/* Release the firmware */
