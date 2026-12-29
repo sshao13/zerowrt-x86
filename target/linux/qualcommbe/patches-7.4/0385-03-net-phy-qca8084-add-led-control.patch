@@ -187,10 +187,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
  	for (i = 0; i < ARRAY_SIZE(qca8084_package_clk_name); i++) {
  		clk = of_clk_get_by_name(np, qca8084_package_clk_name[i]);
  		if (IS_ERR(clk)) {
-@@ -1258,10 +1348,10 @@ static int qca8084_probe(struct phy_devi
- {
- 	struct qca808x_priv *priv;
- 	struct qca808x_shared_priv *shared_priv;
+@@ -1261,7 +1351,7 @@ static int qca8084_probe(struct phy_devi
  	struct device *dev = &phydev->mdio.dev;
  	struct reset_control *rstc;
  	struct clk *clk;
