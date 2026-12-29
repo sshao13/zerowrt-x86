@@ -19,7 +19,7 @@ Index: linux-7.4/drivers/net/dsa/qca/qca8k-8xxx.c
  		ret = qca8k_qca8386_reset(priv);
  		if (ret)
  			return ret;
-+		ds->vid_only_fdb = true;
++		ds->fdb_isolation = true;
  	}
  
  	/* Parse CPU port config to be later used in phy_link mac_config */
