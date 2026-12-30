@@ -24,6 +24,14 @@ fi
 # source or feeds.conf.default, so upstream sync stays conflict-free.
 rm -rf package/feeds/video
 
+# Upstream imported package/kernel/rtl837x (Realtek RTL837x DSA switch driver)
+# with KCONFIG=CONFIG_NET_DSA_TAG_RTL837X_8021AD, but the kernel tag driver
+# patch only exists under target/linux/qualcommbe/patches-7.4/, not for x86.
+# With CONFIG_ALL_KMODS=y, x86 builds fail with:
+#   'DSA_TAG_PROTO_RTL837X_8021AD' undeclared here
+# Drop it in the build workspace only (no git diff, sync stays conflict-free).
+rm -rf package/kernel/rtl837x
+
 # 2) Apply our config on top of the freshly synced source tree.
 cp config/x86_64.config .config
 # make defconfig is non-interactive; avoid `yes '' |` which triggers SIGPIPE
@@ -74,4 +82,34 @@ grep -q 'LINUX_UNAME_VERSION:=$(KERNEL_BASE).0' include/kernel.mk || {
     exit 1
 }
 
-echo "zerowrt-custom: honk feed + x86_64.config ready"
+# 5) Default LuCI/nginx to plain HTTP. Upstream nginx-util ships an HTTPS
+#    _lan server (443 ssl, self-signed cert) plus an _redirect2ssl block that
+#    302-redirects :80 to :443. That triggers browser cert warnings and blocks
+#    HTTP :2023 panel subpages (e.g. DaeStudio) as mixed content.
+#    Override nginx-util's default config in the build workspace only (no git
+#    diff, upstream sync stays conflict-free); keep conf.d/*.locations so
+#    LuCI/DaeStudio locations still load.
+nginx_default="feeds/packages/net/nginx-util/files/nginx.config"
+if [ ! -f "$nginx_default" ]; then
+    echo "error: nginx default config not found: $nginx_default" >&2
+    exit 1
+fi
+cat > "$nginx_default" <<'EOF'
+
+config main global
+	option uci_enable 'true'
+
+config server '_lan'
+	list listen '80 default_server'
+	list listen '[::]:80 default_server'
+	option server_name '_lan'
+	list include 'restrict_locally'
+	list include 'conf.d/*.locations'
+	option access_log 'off; # logd openwrt'
+EOF
+grep -q "list listen '80 default_server'" "$nginx_default" || {
+    echo "error: failed to set plain HTTP nginx default" >&2
+    exit 1
+}
+
+echo "zerowrt-custom: honk feed + x86_64.config + HTTP LuCI ready"
