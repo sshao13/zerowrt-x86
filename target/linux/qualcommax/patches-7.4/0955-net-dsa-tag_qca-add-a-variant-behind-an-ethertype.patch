@@ -12,11 +12,16 @@ The switch can also send and take the header behind a 2 byte ethertype.
 Add a "qca-etype" tagging protocol for that form, with the 802.1ad
 ethertype in front of the header, which the EDMA parses as a VLAN tag.
 
+Also name the qca-8021q/qca-8021ad tag protocols and their TPIDs: the
+PPE flow offload and the NSS firmware host driver classify tag_8021q
+switches behind a PPE port by them. This kernel has no qca-8021q
+tagger driver, so the values only ever classify, never match.
+
 Assisted-by: Claude:claude-opus-5-5
 Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 --- a/include/linux/dsa/tag_qca.h
 +++ b/include/linux/dsa/tag_qca.h
-@@ -9,6 +9,12 @@ struct dsa_switch;
+@@ -9,6 +9,15 @@ struct dsa_switch;
  struct sk_buff;
  
  #define QCA_HDR_LEN	2
@@ -26,24 +31,31 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 + */
 +#define QCA_HDR_ETYPE		ETH_P_8021AD
 +#define QCA_ETYPE_HDR_LEN	4
++/* TPIDs of the tags a qca-8021q/qca-8021ad tagger puts on the conduit. */
++#define QCA_8021Q_TPID		ETH_P_8021Q
++#define QCA_8021AD_TPID		ETH_P_8021AD
  #define QCA_HDR_VERSION	0x2
  
  #define QCA_HDR_RECV_VERSION		GENMASK(15, 14)
 --- a/include/net/dsa.h
 +++ b/include/net/dsa.h
-@@ -63,6 +63,7 @@ struct tc_action;
+@@ -63,6 +63,9 @@ struct tc_action;
  #define DSA_TAG_PROTO_MT7628_VALUE		35
  #define DSA_TAG_PROTO_KS8995_VALUE		36
  #define DSA_TAG_PROTO_MXL862_8021Q_VALUE	37
 +#define DSA_TAG_PROTO_QCA_ETYPE_VALUE		38
++#define DSA_TAG_PROTO_QCA_8021Q_VALUE		39
++#define DSA_TAG_PROTO_QCA_8021AD_VALUE		40
  
  enum dsa_tag_protocol {
  	DSA_TAG_PROTO_NONE		= DSA_TAG_PROTO_NONE_VALUE,
-@@ -103,6 +104,7 @@ enum dsa_tag_protocol {
+@@ -103,6 +106,9 @@ enum dsa_tag_protocol {
  	DSA_TAG_PROTO_MT7628		= DSA_TAG_PROTO_MT7628_VALUE,
  	DSA_TAG_PROTO_KS8995		= DSA_TAG_PROTO_KS8995_VALUE,
  	DSA_TAG_PROTO_MXL862_8021Q	= DSA_TAG_PROTO_MXL862_8021Q_VALUE,
 +	DSA_TAG_PROTO_QCA_ETYPE		= DSA_TAG_PROTO_QCA_ETYPE_VALUE,
++	DSA_TAG_PROTO_QCA_8021Q		= DSA_TAG_PROTO_QCA_8021Q_VALUE,
++	DSA_TAG_PROTO_QCA_8021AD	= DSA_TAG_PROTO_QCA_8021AD_VALUE,
  };
  
  struct dsa_switch;
