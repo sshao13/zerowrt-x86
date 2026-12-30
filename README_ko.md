@@ -94,3 +94,5 @@ ZeroWrt는 [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html) 라이선
 
 ## 감사의 말
 [OpenWrt](https://openwrt.org) 프로젝트와 모든 업스트림 기여자에게 감사합니다.
+
+Xiaomi BE6500의 Qualcomm IPQ53xx/PPE 오프로드 및 ath12k 지원의 기반이 된 [VIKINGYFY](https://github.com/VIKINGYFY)와 immortalwrt(owrt) 프로젝트에 감사합니다.

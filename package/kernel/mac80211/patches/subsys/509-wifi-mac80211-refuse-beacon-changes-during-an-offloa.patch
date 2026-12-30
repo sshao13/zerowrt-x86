@@ -452,7 +452,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  
  	/* Under the wiphy lock, before this interface stops, request the stop
  	 * of the links of the other BSSs of each MBSSID set of this interface.
-@@ -1920,6 +1922,9 @@ static void ieee80211_links_removed_work
+@@ -1930,6 +1932,9 @@ static void ieee80211_links_removed_work
  	u16 links = atomic_xchg(&sdata->links_removed, 0);
  	u16 valid_links = sdata->wdev.valid_links;
  
@@ -462,7 +462,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  	/* a link that user space removed meanwhile is gone already */
  	links &= valid_links;
  	if (!ieee80211_sdata_running(sdata) || !links || links == valid_links)
-@@ -1940,6 +1945,22 @@ void ieee80211_links_removed(struct ieee
+@@ -1950,6 +1955,22 @@ void ieee80211_links_removed(struct ieee
  }
  EXPORT_SYMBOL_GPL(ieee80211_links_removed);
  

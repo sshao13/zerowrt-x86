@@ -70,11 +70,13 @@ platform_pre_upgrade() {
 
 platform_do_upgrade() {
 	case "$(board_name)" in
-	8devices,kiwi-dvk)
+	8devices,kiwi-dvk|\
+	nokia,beacon-10)
 		CI_KERNPART="0:HLOS"
 		CI_ROOTPART="rootfs"
 		emmc_do_upgrade "$1"
 		;;
+	arista,c-460|\
 	askey,sbe1v1k)
 		CI_KERNPART="0:HLOS"
 		CI_ROOTPART="rootfs"
@@ -93,6 +95,12 @@ platform_do_upgrade() {
 	linksys,ln6001)
 		ln6001_do_upgrade "$1" || return 1
 		;;
+	xiaomi,be7000|\
+	xiaomi,be7000-es|\
+	xiaomi,be10000|\
+	xiaomi,be10000-es)
+		nand_do_upgrade "$1"
+		;;
 	*)
 		default_do_upgrade "$1"
 		;;
@@ -102,6 +110,8 @@ platform_do_upgrade() {
 platform_copy_config() {
 	case "$(board_name)" in
 	8devices,kiwi-dvk|\
+	nokia,beacon-10|\
+	arista,c-460|\
 	askey,sbe1v1k)
 		emmc_copy_config
 		;;
