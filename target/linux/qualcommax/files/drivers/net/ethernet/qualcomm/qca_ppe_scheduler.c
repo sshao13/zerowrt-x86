@@ -6,6 +6,7 @@
 #include <linux/math64.h>
 #include <linux/seq_file.h>
 #include <linux/string.h>
+#include <linux/version.h>
 #include <net/dcbnl.h>
 #include <net/flow_offload.h>
 #include <net/pkt_cls.h>
@@ -511,21 +512,9 @@ static u32 ppe_ac_uni_default(struct qca_ppe_priv *priv)
 	       FIELD_PREP(PPE_AC_SHARED_CEILING, priv->data->qm_ceiling);
 }
 
-static void ppe_qm_init(struct qca_ppe_priv *priv)
+void ppe_qm_pri_map_init(struct qca_ppe_priv *priv)
 {
-	const struct ppe_data *d = priv->data;
 	int i, pri;
-
-	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 2, 0, 0);
-	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 3, 128, 8);
-	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 4, 128, 8);
-	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 5, 0, 0);
-	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 6, 0, 0);
-	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 7, 240, 0);
-
-	for (i = 0; i < PPE_NUM_PORTS; i++)
-		ppe_qm_map_set(priv, QM_VP_PORT_OFFSET + i,
-			       port_queue_base[i], i);
 
 	for (i = 0; i < PPE_NUM_PORTS; i++) {
 		for (pri = 0; pri < 16; pri++) {
@@ -577,6 +566,41 @@ static void ppe_qm_init(struct qca_ppe_priv *priv)
 		}
 	}
 
+	/* Profiles no port uses add no offset. */
+	for (i = PPE_NUM_PORTS * 16; i < 15 * 16; i++)
+		regmap_write(priv->regmap, PPE_QM_UCAST_PRI_MAP(i), 0);
+}
+
+static void ppe_qm_init(struct qca_ppe_priv *priv)
+{
+	const struct ppe_data *d = priv->data;
+	int i;
+
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 2, 0, 0);
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 3, 128, 8);
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 4, 128, 8);
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 5, 0, 0);
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 6, 0, 0);
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + 7, 240, 0);
+	/* Profile 0, the CPU port's: the flow queues take the same priority
+	 * bands and hash spread as queues 0-11. With the map entry alone the
+	 * frames stay on the destination port's queues, 0-11 (IPQ8074); the
+	 * code's L2 entry has to name the destination as well, the CPU port,
+	 * as QCA's nss-ppe does for its redirect codes. The flow entry already
+	 * routes these frames there, so that changes only their queue.
+	 */
+	regmap_write(priv->regmap, PPE_IN_L2_SERVICE_TBL(PPE_SC_HOST_FLOW),
+		     PPE_IN_L2_SC_DST_VALID |
+		     FIELD_PREP(PPE_IN_L2_SC_DST_PORT, QCA_PPE_CPU_PORT));
+	ppe_qm_map_set(priv, QM_SERVICE_CODE_OFFSET + PPE_SC_HOST_FLOW,
+		       QCA_EDMA_FLOW_QUEUE, 0);
+
+	for (i = 0; i < PPE_NUM_PORTS; i++)
+		ppe_qm_map_set(priv, QM_VP_PORT_OFFSET + i,
+			       port_queue_base[i], i);
+
+	ppe_qm_pri_map_init(priv);
+
 	/* The 5-tuple hash picks the queue inside a band on every port; profile
 	 * id equals port id. On the CPU port the EDMA driver maps the four
 	 * queues of a band onto its receive rings. Profiles 14/15 (CPU code,
@@ -604,6 +628,8 @@ static void ppe_qm_init(struct qca_ppe_priv *priv)
 
 		if (i == 3 || i == 4)
 			ppe_qm_map_set(priv, idx, 128, 8);
+		else if (i == PPE_SC_HOST_FLOW)
+			ppe_qm_map_set(priv, idx, QCA_EDMA_FLOW_QUEUE, 0);
 		else
 			ppe_qm_map_set(priv, idx, 0, 0);
 	}
@@ -1066,7 +1092,8 @@ struct l0_cfg {
 
 /* The CPU port's bands are four queues each, one DRR node per band: queues 0
  * to 3 at the bottom, queues 4 to 7 a strict priority above, and queues 8 to
- * 11 on the port's second L1 node, which sits above the first.
+ * 11 on the port's second L1 node, which sits above the first. The flow
+ * queues, QCA_EDMA_FLOW_QUEUE on, repeat queues 0-11 and share their nodes.
  */
 static const struct l0_cfg l0_port0[] = {
 	{   0, 0, 0, 0, 0, 0, 0 }, {   1, 0, 0, 0, 0, 0, 0 },
@@ -1139,8 +1166,15 @@ static void ppe_l0_scheduler_init(struct qca_ppe_priv *priv)
 {
 	int i, j;
 
-	for (i = 0; i < ARRAY_SIZE(l0_port0); i++)
-		ppe_l0_entry_write(priv, &l0_port0[i]);
+	for (i = 0; i < ARRAY_SIZE(l0_port0); i++) {
+		struct l0_cfg c = l0_port0[i];
+
+		ppe_l0_entry_write(priv, &c);
+		if (c.queue >= QCA_EDMA_FLOW_QUEUES)
+			continue;
+		c.queue += QCA_EDMA_FLOW_QUEUE;
+		ppe_l0_entry_write(priv, &c);
+	}
 
 	for (i = 0; i < ARRAY_SIZE(port_l0); i++) {
 		const struct port_l0_params *p = &port_l0[i];
@@ -1614,6 +1648,23 @@ int qca_ppe_port_del_dscp_prio(struct dsa_switch *ds, int port, u8 dscp,
 /* Which classifier's internal priority wins when several offer one: the flow
  * table first, then the CPU preheader, ACL, DSCP and last a VLAN's PCP.
  */
+/* A flow entry names a profile, not a priority, so give the profiles the
+ * identity mapping and let the entry carry the number itself. Profile 0 is
+ * left at priority 0: it is what an entry given no priority holds, and leaving
+ * it there is what lets DSCP still decide those. The sparse list sits above
+ * the bands and takes its own.
+ */
+void ppe_flow_qos_init(struct qca_ppe_priv *priv)
+{
+	int i;
+
+	for (i = 1; i <= PPE_QOS_MAX_PRI; i++)
+		regmap_write(priv->regmap, PPE_FLOW_QOS_GROUP(0, i),
+			     FIELD_PREP(PPE_QOS_INFO_PRI, i));
+	regmap_write(priv->regmap, PPE_FLOW_QOS_GROUP(0, PPE_QOS_SPARSE_PRI),
+		     FIELD_PREP(PPE_QOS_INFO_PRI, PPE_QOS_SPARSE_PRI));
+}
+
 static void ppe_qos_init(struct qca_ppe_priv *priv)
 {
 	int i;
@@ -1640,17 +1691,7 @@ static void ppe_qos_init(struct qca_ppe_priv *priv)
 		regmap_write(priv->regmap, PPE_PCP_QOS_GROUP(0, i),
 			     FIELD_PREP(PPE_QOS_INFO_PRI, i >> 1));
 
-	/* A flow entry names a profile, not a priority, so give the profiles
-	 * the identity mapping and let the entry carry the number itself.
-	 * Profile 0 is left at priority 0: it is what an entry given no
-	 * priority holds, and leaving it there is what lets DSCP still decide
-	 * those. The sparse list sits above the bands and takes its own.
-	 */
-	for (i = 1; i <= PPE_QOS_MAX_PRI; i++)
-		regmap_write(priv->regmap, PPE_FLOW_QOS_GROUP(0, i),
-			     FIELD_PREP(PPE_QOS_INFO_PRI, i));
-	regmap_write(priv->regmap, PPE_FLOW_QOS_GROUP(0, PPE_QOS_SPARSE_PRI),
-		     FIELD_PREP(PPE_QOS_INFO_PRI, PPE_QOS_SPARSE_PRI));
+	ppe_flow_qos_init(priv);
 }
 
 const struct psch_tdm_data cppe_psch_tdm_data = {
@@ -1803,10 +1844,22 @@ static u32 ppe_port_frame_len(struct qca_ppe_priv *priv, int port)
 #define PPE_AC_MIN_FRAMES	8
 
 /* The CPU port's third band: the queues priorities eight and up select
- * (ppe_qm_init()), on the L1 node cpu_port_rate shapes.
+ * (ppe_qm_pri_map_init()), on the L1 node cpu_port_rate shapes.
  */
 #define PPE_CPU_PORT_DL_QUEUE	(2 * PPE_FLOW_SPREAD_QUEUES)
 #define PPE_CPU_PORT_DL_NODE	1
+/* Its own four and the flow queues' four (ppe_cpu_port_dl_queue()). */
+#define PPE_CPU_PORT_DL_QUEUES	(2 * PPE_FLOW_SPREAD_QUEUES)
+
+/* Whether @queue is in the CPU port's third band, its own or the flow queues'. */
+static bool ppe_cpu_port_dl_queue(u32 queue)
+{
+	if (queue >= QCA_EDMA_FLOW_QUEUE)
+		queue -= QCA_EDMA_FLOW_QUEUE;
+
+	return queue >= PPE_CPU_PORT_DL_QUEUE &&
+	       queue < PPE_CPU_PORT_DL_QUEUE + PPE_FLOW_SPREAD_QUEUES;
+}
 
 static u32 ppe_ac_bufs(struct qca_ppe_priv *priv, int port, u64 rate_bps,
 		       u32 limit, u32 ceiling)
@@ -1948,20 +2001,28 @@ static void __ppe_port_queue_limit_set(struct qca_ppe_priv *priv, int port)
 	if (port == QCA_PPE_CPU_PORT) {
 		u32 def = ppe_ac_uni_default(priv);
 
-		/* Each band queue takes a quarter of the depth, as on a user
-		 * port.
+		/* The band's queues and the flow queues' third band drain
+		 * through the one node cpu_port_rate shapes: one bottleneck of
+		 * eight queues, which share one group sized to the depth as a
+		 * shaped port's do, or split the depth when no group is free.
+		 * The group is one of the three a shaped user port can take.
 		 */
 		if (sh->rate_bps)
-			w0 = ppe_ac_uni_static(priv, port, sh->rate_bps,
-					       sh->limit /
-					       PPE_FLOW_SPREAD_QUEUES,
-					       priv->data->qm_ceiling);
+			port_bufs = ppe_ac_bufs(priv, port, sh->rate_bps,
+						sh->limit,
+						PPE_FLOW_SPREAD_QUEUES *
+						priv->data->qm_ceiling);
+		port_grp = ppe_ac_grp_get(priv, port, PPE_AC_GRP_PORT,
+					  port_bufs);
+		if (port_bufs)
+			w0 = port_grp ?
+			     ppe_ac_uni_shared(priv, port_grp, port_bufs) :
+			     ppe_ac_uni_bufs(DIV_ROUND_UP(port_bufs,
+							  PPE_CPU_PORT_DL_QUEUES));
 
 		for (i = 0; i < port_l0[0].ucast_base; i++)
 			ppe_ac_uni_set(priv, i,
-				       i >= PPE_CPU_PORT_DL_QUEUE &&
-				       i < PPE_CPU_PORT_DL_QUEUE +
-				       PPE_FLOW_SPREAD_QUEUES ? w0 : def);
+				       ppe_cpu_port_dl_queue(i) ? w0 : def);
 		ppe_pause_update(priv);
 		return;
 	}
@@ -2165,12 +2226,16 @@ static void ppe_aqm_rebuild(struct qca_ppe_priv *priv)
 	a->nqueues = 0;
 	a->ngroups = 0;
 
+	/* The CPU port's own third band and the flow queues' share the node
+	 * cpu_port_rate shapes.
+	 */
 	if (priv->shaper[QCA_PPE_CPU_PORT].rate_bps)
-		for (i = 0; i < PPE_FLOW_SPREAD_QUEUES; i++)
-			g = ppe_aqm_add(a, PPE_CPU_PORT_DL_QUEUE + i, g,
-					priv->shaper[QCA_PPE_CPU_PORT].rate_bps,
-					ppe_port_frame_len(priv,
-							   QCA_PPE_CPU_PORT));
+		for (j = 0; j <= QCA_EDMA_FLOW_QUEUE; j += QCA_EDMA_FLOW_QUEUE)
+			for (i = 0; i < PPE_FLOW_SPREAD_QUEUES; i++)
+				g = ppe_aqm_add(a, j + PPE_CPU_PORT_DL_QUEUE + i, g,
+						priv->shaper[QCA_PPE_CPU_PORT].rate_bps,
+						ppe_port_frame_len(priv,
+								   QCA_PPE_CPU_PORT));
 
 	/* Before the switch registers and after it goes, there is no tree. DSA
 	 * leaves a pointer to the freed one in ds.dst.
@@ -3835,9 +3900,10 @@ static void ppe_rate_limit_init(struct qca_ppe_priv *priv)
  * meter drops where this delays.
  *
  * What is shaped is the port's third band, the queue priorities eight and up
- * select (ppe_qm_init()): the traffic a rule marks into it, which is a routed
- * download when the rule is on the uplink, and nothing else. A bridged
- * transfer to a Wi-Fi client crosses this port unmarked and is not held.
+ * select (ppe_qm_pri_map_init()): the traffic a rule marks into it, which is
+ * a routed download when the rule is on the uplink, and nothing else. A
+ * bridged transfer to a Wi-Fi client crosses this port unmarked and is not
+ * held.
  */
 static int ppe_cpu_port_dl_set(struct qca_ppe_priv *priv, u64 rate_bps)
 {
@@ -3871,8 +3937,26 @@ static int ppe_cpu_port_dl_set(struct qca_ppe_priv *priv, u64 rate_bps)
 	return 0;
 }
 
+/*
+ * devlink param get() takes an extack since 6.19, validate() takes the value
+ * by pointer since 7.2.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+#define PPE_DL_GET_ARGS struct devlink_param_gset_ctx *ctx, \
+			struct netlink_ext_ack *extack
+#else
+#define PPE_DL_GET_ARGS struct devlink_param_gset_ctx *ctx
+#endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 2, 0)
+#define PPE_DL_VALIDATE_ARG union devlink_param_value *val
+#define PPE_DL_VSTR (val->vstr)
+#else
+#define PPE_DL_VALIDATE_ARG union devlink_param_value val
+#define PPE_DL_VSTR (val.vstr)
+#endif
+
 static int ppe_cpu_port_rate_get(struct devlink *dl, u32 id,
-				 struct devlink_param_gset_ctx *ctx)
+				 PPE_DL_GET_ARGS)
 {
 	struct qca_ppe_priv *priv = ds_to_priv(dsa_devlink_to_ds(dl));
 
@@ -3898,7 +3982,7 @@ enum {
 };
 
 static int ppe_uplink_param_get(struct devlink *dl, u32 id,
-				struct devlink_param_gset_ctx *ctx)
+				PPE_DL_GET_ARGS)
 {
 	struct qca_ppe_priv *priv = ds_to_priv(dsa_devlink_to_ds(dl));
 
@@ -3916,7 +4000,7 @@ static int ppe_uplink_param_set(struct devlink *dl, u32 id,
 }
 
 static int ppe_ct_dscp_get(struct devlink *dl, u32 id,
-			   struct devlink_param_gset_ctx *ctx)
+			   PPE_DL_GET_ARGS)
 {
 	struct qca_ppe_priv *priv = ds_to_priv(dsa_devlink_to_ds(dl));
 
@@ -3935,7 +4019,7 @@ static int ppe_ct_dscp_set(struct devlink *dl, u32 id,
 }
 
 static int ppe_shaper_get(struct devlink *dl, u32 id,
-			  struct devlink_param_gset_ctx *ctx)
+			  PPE_DL_GET_ARGS)
 {
 	struct qca_ppe_priv *priv = ds_to_priv(dsa_devlink_to_ds(dl));
 
@@ -3955,10 +4039,10 @@ static int ppe_shaper_set(struct devlink *dl, u32 id,
 }
 
 static int ppe_shaper_validate(struct devlink *dl, u32 id,
-			       union devlink_param_value val,
+			       PPE_DL_VALIDATE_ARG,
 			       struct netlink_ext_ack *extack)
 {
-	if (strnlen(val.vstr, sizeof(val.vstr)) >= IFNAMSIZ) {
+	if (strnlen(PPE_DL_VSTR, sizeof(PPE_DL_VSTR)) >= IFNAMSIZ) {
 		NL_SET_ERR_MSG_MOD(extack, "not a device name");
 		return -EINVAL;
 	}

@@ -96,3 +96,5 @@ ZeroWrt는 [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html) 라이선
 [OpenWrt](https://openwrt.org) 프로젝트와 모든 업스트림 기여자에게 감사합니다.
 
 Xiaomi BE6500의 Qualcomm IPQ53xx/PPE 오프로드 및 ath12k 지원의 기반이 된 [VIKINGYFY](https://github.com/VIKINGYFY)와 immortalwrt(owrt) 프로젝트에 감사합니다.
+
+Linux 7.4로 포팅한 NSS Wi-Fi 데이터 플레인 오프로드의 기반이 된 [Julius Bairaktaris](https://github.com/JuliusBairaktaris)와 openwrt-ppe-nss 프로젝트에 감사합니다.

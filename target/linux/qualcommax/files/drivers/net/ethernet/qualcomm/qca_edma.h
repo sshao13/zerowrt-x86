@@ -205,6 +205,8 @@
 #define EDMA_QID2RID_QUEUES_PER_ENTRY	8
 #define EDMA_RSS_QUEUES			4
 #define EDMA_RSS_HASHED_QUEUES		12
+/* The switch CPU port owns queues 0-15. */
+#define EDMA_CPU_QUEUES			16
 
 /* TXDESC to TXCMPL ring mapping */
 #define EDMA_REG_TXDESC2CMPL_MAP(n) (0x0c + 0x4 * (n))
@@ -588,6 +590,18 @@ struct edma_priv {
 	 * from each of the bases 0, 4 and 8.
 	 */
 	u8 rss_indir[EDMA_RSS_QUEUES];
+	/* The receive ring of the NSS firmware queues 0-15 point at while it
+	 * shares the block, or -1.
+	 */
+	int fw_ring;
+	/* Serialises fw_ring and every write of the queue-to-ring table. */
+	spinlock_t qid2rid_lock;
+	/* Held from the check whether the NSS firmware shares the block to
+	 * the end of a rebuild, and to take or drop fw_claimed.
+	 */
+	struct mutex fw_lock;
+	/* An NSS core is booting or running on the block. */
+	bool fw_claimed;
 
 	int misc_irq;
 
