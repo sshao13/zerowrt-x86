@@ -47,7 +47,9 @@ $(eval $(call Download,$(ATH11K_LEGACY_FW_NAME)))
 ATH11K_DDWRT_FW_NAME:=ath11k-firmware-ddwrt
 ATH11K_DDWRT_FW_DATE:=2026-11-25
 ATH11K_DDWRT_FW_VERSION:=2403fedd3c3b2358ad0e13d23bc48a36ccee0bb3
-# Subdir/file naming matches the upstream package so the mirror hash holds.
+# The mirror hash covers the packed tarball, so it depends on this
+# subdir name and cannot be copied from a package that names it
+# differently.
 ATH11K_DDWRT_FW_SUBDIR:=ath11k-firmware-$(ATH11K_DDWRT_FW_DATE)-$(ATH11K_DDWRT_FW_VERSION)
 ATH11K_DDWRT_FW_SOURCE=$(ATH11K_DDWRT_FW_SUBDIR).tar.zst
 
@@ -56,7 +58,7 @@ define Download/$(ATH11K_DDWRT_FW_NAME)
 	PROTO:=git
 	URL:=https://github.com/VIKINGYFY/ath11k-firmware-ddwrt.git
 	SOURCE_VERSION:=$(ATH11K_DDWRT_FW_VERSION)
-	MIRROR_HASH:=ff2a7c187421760a87dee1161d5c3a7758ba39be96157dcdaf97de2dd88f2703
+	MIRROR_HASH:=6cfdfd132bcb9946fba791162e9abbe06b59e52be61c6a81e3fc1cca3583f441
 	SUBDIR:=$(ATH11K_DDWRT_FW_SUBDIR)
 endef
 $(eval $(call Download,$(ATH11K_DDWRT_FW_NAME)))
