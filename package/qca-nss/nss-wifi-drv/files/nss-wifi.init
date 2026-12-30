@@ -104,6 +104,8 @@ start_service() {
 	# its own firmware first, so it finishes well after the SoC radios.
 	qcn=0
 	for dev in /sys/bus/pci/devices/*; do
+		# A board without PCI leaves the glob unexpanded.
+		[ -e "$dev/vendor" ] || continue
 		[ "$(cat "$dev/vendor"):$(cat "$dev/device")" = 0x17cb:0x1104 ] &&
 			qcn=$((qcn + 1))
 	done
