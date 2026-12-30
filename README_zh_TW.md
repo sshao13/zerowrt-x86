@@ -94,3 +94,5 @@ ZeroWrt 以 [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html) 授權�
 
 ## 致謝
 感謝 [OpenWrt](https://openwrt.org) 專案與所有上游貢獻者。
+
+感謝 [VIKINGYFY](https://github.com/VIKINGYFY) 與 immortalwrt（owrt）專案，小米 BE6500 的高通 IPQ53xx/PPE 硬體卸載與 ath12k 支援基於其工作移植。

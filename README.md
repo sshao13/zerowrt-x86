@@ -94,3 +94,5 @@ ZeroWrt is licensed under [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.
 
 ## Acknowledgements
 Thanks to the [OpenWrt](https://openwrt.org) project and all upstream contributors.
+
+Thanks to [VIKINGYFY](https://github.com/VIKINGYFY) and the immortalwrt (owrt) project for the Qualcomm IPQ53xx/PPE offload and ath12k work that the Xiaomi BE6500 support is based on.
