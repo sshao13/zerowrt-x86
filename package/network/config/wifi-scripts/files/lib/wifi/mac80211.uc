@@ -35,20 +35,20 @@ let commit;
 
 let config = uci.cursor().get_all("wireless") ?? {};
 
-function radio_exists(path, macaddr, phy, radio) {
+function radio_section(path, macaddr, phy, radio) {
 	for (let name, s in config) {
 		if (s[".type"] != "wifi-device")
 			continue;
 		if (radio != null && int(s.radio) != radio)
 			continue;
 		if (s.macaddr && lc(s.macaddr) == lc(macaddr))
-			return true;
+			return name;
 		if (s.phy == phy)
-			return true;
+			return name;
 		if (!s.path || !path)
 			continue;
 		if (substr(s.path, -length(path)) == path)
-			return true;
+			return name;
 	}
 }
 
@@ -110,8 +110,21 @@ for (let phy_name, phy in wlan) {
 			continue;
 
 		let macaddr = trim(readfile(`/sys/class/ieee80211/${phy_name}/macaddress`));
-		if (radio_exists(phy.path, macaddr, phy_name, radio.index))
+		let existing = radio_section(phy.path, macaddr, phy_name, radio.index);
+		if (existing) {
+			// A retained 160 MHz mode on a radio that cannot do it
+			// leaves the AP down with no obvious cause, so clamp it
+			// to the radio's real maximum width.
+			let mode = match(config[existing].htmode ?? "", /^([A-Z]+)160$/);
+			if (mode && band.max_width < 160) {
+				let clamped = mode[1] + band.max_width;
+				system(`logger -t wifi "clamping ${existing} htmode ${config[existing].htmode} to ${clamped}: radio maximum is ${band.max_width} MHz"`);
+				print(`set wireless.${existing}.htmode='${clamped}'\n`);
+				config[existing].htmode = clamped;
+				commit = true;
+			}
 			continue;
+		}
 
 		let id = `phy='${phy_name}'`;
 		if (match(phy_name, /^phy[0-9]/))
