@@ -34,7 +34,6 @@ make defconfig
 for symbol in \
     CONFIG_TARGET_x86_64=y \
     CONFIG_LINUX_7_4=y \
-    CONFIG_KERNEL_LOCALVERSION=".0" \
     CONFIG_KERNEL_DEBUG_INFO_BTF=y \
     CONFIG_PACKAGE_honk=y \
     CONFIG_PACKAGE_luci-app-honk=y \
@@ -51,22 +50,28 @@ done
 #    (embedded in honk-core) fails to parse it, so TCX auto-detection returns
 #    false and falls back to legacy netlink TC, which needs a clsact qdisc on
 #    dae0 and crashes with "Parent Qdisc doesn't exists".
-#    With LOCALVERSION=".0" uname -r becomes "7.4.0"; derive the kmod module
-#    directory from the same string so built-in modules still load.
-if grep -qx 'CONFIG_KERNEL_LOCALVERSION=".0"' .config; then
-    python3 - <<'PY'
+#    LOCALVERSION is a kernel config symbol (not an OpenWrt Kconfig symbol), so
+#    set it in the kernel config fragment inside the build workspace only, never
+#    committed to git — upstream sync stays conflict-free.
+sed -i 's/^CONFIG_LOCALVERSION=""/CONFIG_LOCALVERSION=".0"/' target/linux/generic/config-7.4
+grep -q '^CONFIG_LOCALVERSION=".0"' target/linux/generic/config-7.4 || {
+    echo "error: failed to set kernel LOCALVERSION" >&2
+    exit 1
+}
+
+# Align the kmod module directory (/lib/modules/7.4.0) with uname -r (7.4.0).
+python3 - <<'PY'
 from pathlib import Path
 p = Path("include/kernel.mk")
 s = p.read_text()
 old = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE)\n"
-new = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE)$(strip $(subst \",,$(CONFIG_KERNEL_LOCALVERSION)))\n"
+new = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE).0\n"
 if old in s:
     p.write_text(s.replace(old, new, 1))
 PY
-    grep -q 'CONFIG_KERNEL_LOCALVERSION' include/kernel.mk || {
-        echo "error: failed to align LINUX_UNAME_VERSION with LOCALVERSION" >&2
-        exit 1
-    }
-fi
+grep -q 'LINUX_UNAME_VERSION:=$(KERNEL_BASE).0' include/kernel.mk || {
+    echo "error: failed to align LINUX_UNAME_VERSION with LOCALVERSION" >&2
+    exit 1
+}
 
 echo "zerowrt-custom: honk feed + x86_64.config ready"
