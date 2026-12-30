@@ -96,3 +96,5 @@ ZeroWrt は [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html) ライ�
 [OpenWrt](https://openwrt.org) プロジェクトとすべての上流貢献者に感謝します。
 
 Xiaomi BE6500 の Qualcomm IPQ53xx/PPE オフロードおよび ath12k サポートの基盤となった [VIKINGYFY](https://github.com/VIKINGYFY) と immortalwrt (owrt) プロジェクトに感謝します。
+
+Linux 7.4 へ移植した NSS Wi-Fi データプレーンオフロードの基盤となった [Julius Bairaktaris](https://github.com/JuliusBairaktaris) と openwrt-ppe-nss プロジェクトに感謝します。

@@ -96,3 +96,5 @@ ZeroWrt 以 [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html) 许可�
 感谢 [OpenWrt](https://openwrt.org) 项目与所有上游贡献者。
 
 感谢 [VIKINGYFY](https://github.com/VIKINGYFY) 与 immortalwrt（owrt）项目，小米 BE6500 的高通 IPQ53xx/PPE 硬件卸载与 ath12k 支持基于其工作移植。
+
+感谢 [Julius Bairaktaris](https://github.com/JuliusBairaktaris) 与 openwrt-ppe-nss 项目，本分支的 NSS WiFi 数据面卸载移植自其工作并适配 Linux 7.4。
