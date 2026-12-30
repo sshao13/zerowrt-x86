@@ -76,3 +76,19 @@ jobs:
           path: upload/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: x86_64-honk-r${{ github.run_number }}
+          name: ZeroWrt x86_64 (honk) - Build ${{ github.run_number }}
+          generate_release_notes: true
+          body: |
+            x86_64 固件（kernel 7.4，内核级 BTF / BBRv3 / fullcone / honk）自动构建。
+
+            - 管理地址：`http://10.0.0.1`，用户 `root`，默认空密码（登录后立即设置密码）
+            - UEFI/GPT 整盘刷写请用 `*-squashfs-combined-efi.img.gz`（网页升级不认 EFI 版）
+            - 校验文件见 `sha256sums.txt`，构建配置见 `build.config`
+          files: upload/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
