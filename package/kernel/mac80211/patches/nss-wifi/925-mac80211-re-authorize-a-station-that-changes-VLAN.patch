@@ -26,8 +26,8 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +
  		vlansdata = IEEE80211_DEV_TO_SUB_IF(params->vlan);
  
- 		if (params->vlan->ieee80211_ptr->use_4addr) {
-@@ -3303,6 +3305,15 @@ static int ieee80211_change_station(stru
+ 		if (vlansdata->vif.type == NL80211_IFTYPE_AP_VLAN &&
+@@ -3310,6 +3312,15 @@ static int ieee80211_change_station(stru
  
  		}
  
@@ -43,7 +43,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		if (sta->sdata->vif.type == NL80211_IFTYPE_AP_VLAN &&
  		    sta->sdata->u.vlan.sta) {
  			RCU_INIT_POINTER(sta->sdata->u.vlan.sta, NULL);
-@@ -3312,17 +3323,14 @@ static int ieee80211_change_station(stru
+@@ -3319,17 +3330,14 @@ static int ieee80211_change_station(stru
  						  false);
  		}
  

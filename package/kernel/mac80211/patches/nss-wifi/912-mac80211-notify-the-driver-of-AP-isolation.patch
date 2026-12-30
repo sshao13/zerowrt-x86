@@ -44,7 +44,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	struct ieee80211_bss_conf __rcu *tx_bss_conf;
 --- a/net/mac80211/cfg.c
 +++ b/net/mac80211/cfg.c
-@@ -3861,6 +3861,8 @@ static int ieee80211_change_bss(struct w
+@@ -3868,6 +3868,8 @@ static int ieee80211_change_bss(struct w
  		}
  
  		ieee80211_check_fast_rx_iface(sdata);
@@ -55,7 +55,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	if (params->ht_opmode >= 0) {
 --- a/net/mac80211/util.c
 +++ b/net/mac80211/util.c
-@@ -2232,6 +2232,9 @@ int ieee80211_reconfig(struct ieee80211_
+@@ -2233,6 +2233,9 @@ int ieee80211_reconfig(struct ieee80211_
  			if (sdata->vif.type == NL80211_IFTYPE_AP) {
  				changed |= BSS_CHANGED_AP_PROBE_RESP;
  

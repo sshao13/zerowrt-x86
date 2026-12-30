@@ -48,7 +48,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -4718,6 +4718,8 @@ static bool ieee80211_multicast_to_unica
+@@ -4725,6 +4725,8 @@ static bool ieee80211_multicast_to_unica
  			return false;
  		if (sdata->wdev.use_4addr)
  			return false;
