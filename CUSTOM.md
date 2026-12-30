@@ -10,7 +10,7 @@
 | `config/x86_64.config` | 基于 OpenWrt-Action 的 `x86_64.config`，保留全部内核/网络优化（内核级 BTF、BBRv3、fullcone、brutal/roccet/cake、MPTCP、zram LZ4、BPF、网卡驱动等），去掉 7 个插件及清单代理核心（全部 `is not set`，依赖与包源码保留），加入 honk 及依赖 |
 | `scripts/zerowrt-custom.sh` | 构建时动态追加 `src-git honk https://github.com/kenzok8/openwrt-honk.git;main`，每次构建拉 honk 最新源码；应用 `config/x86_64.config` 并 `make defconfig`，断言关键符号 |
 | `.github/workflows/sync-upstream.yml` | 定时（每 6 小时）+ 手动，从 `zerowrt/zerowrt` 合并 `kernel-7.4` 并推送回本 fork |
-| `.github/workflows/build-x86_64.yml` | 手动/每周五自动编译 x86_64 固件并上传 artifact |
+| `.github/workflows/build-x86_64.yml` | 手动/每周五自动编译 x86_64 固件、上传 artifact 并发布 GitHub Release |
 
 ## 启用步骤
 
@@ -40,3 +40,14 @@ make -j"$(nproc)"
 
 honk 基于 CO-RE eBPF，必须内核级 BTF：`CONFIG_KERNEL_DEBUG_INFO_BTF=y` 已开启，
 启动后应有 `/sys/kernel/btf/vmlinux`。
+
+### 7.4 内核与 aya 版本号兼容
+
+Linux 7.4 主线 `uname -r` 只有两段（`7.4`），而 honk-core 内置的 `aya 0.16`
+解析内核版本要求三段，解析失败会退回 legacy netlink TC 挂载，在 `dae0` 上
+报 `attach dae0_ingress: Parent Qdisc doesn't exists` 并崩溃循环。
+
+本定制层用 `CONFIG_KERNEL_LOCALVERSION=".0"` 让 `uname -r` 变成 `7.4.0`，
+并在构建脚本里把 `include/kernel.mk` 的 `LINUX_UNAME_VERSION` 同步拼上
+`LOCALVERSION`，保证 `/lib/modules/7.4.0` 与内核一致。这样 aya 能正确识别
+内核并走 TCX 直挂，无需预挂 `clsact` qdisc，同时保留 7.4 内核与 BBRv3 补丁。

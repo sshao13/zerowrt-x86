@@ -34,6 +34,7 @@ make defconfig
 for symbol in \
     CONFIG_TARGET_x86_64=y \
     CONFIG_LINUX_7_4=y \
+    CONFIG_KERNEL_LOCALVERSION=".0" \
     CONFIG_KERNEL_DEBUG_INFO_BTF=y \
     CONFIG_PACKAGE_honk=y \
     CONFIG_PACKAGE_luci-app-honk=y \
@@ -45,5 +46,27 @@ do
         exit 1
     fi
 done
+
+# 4) Linux 7.4 mainline reports a two-segment release string ("7.4"). aya 0.16
+#    (embedded in honk-core) fails to parse it, so TCX auto-detection returns
+#    false and falls back to legacy netlink TC, which needs a clsact qdisc on
+#    dae0 and crashes with "Parent Qdisc doesn't exists".
+#    With LOCALVERSION=".0" uname -r becomes "7.4.0"; derive the kmod module
+#    directory from the same string so built-in modules still load.
+if grep -qx 'CONFIG_KERNEL_LOCALVERSION=".0"' .config; then
+    python3 - <<'PY'
+from pathlib import Path
+p = Path("include/kernel.mk")
+s = p.read_text()
+old = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE)\n"
+new = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE)$(strip $(subst \",,$(CONFIG_KERNEL_LOCALVERSION)))\n"
+if old in s:
+    p.write_text(s.replace(old, new, 1))
+PY
+    grep -q 'CONFIG_KERNEL_LOCALVERSION' include/kernel.mk || {
+        echo "error: failed to align LINUX_UNAME_VERSION with LOCALVERSION" >&2
+        exit 1
+    }
+fi
 
 echo "zerowrt-custom: honk feed + x86_64.config ready"
