@@ -26,6 +26,7 @@
 #include <linux/regmap.h>
 #include <linux/unaligned.h>
 #include <linux/reset.h>
+#include <linux/soc/qcom/qca_edma.h>
 #include <net/dsa.h>
 #include <net/dst_metadata.h>
 #include <net/gso.h>
@@ -2615,29 +2616,81 @@ static void edma_hw_reset(struct edma_priv *priv)
 	udelay(100);
 }
 
+static bool edma_qid_hashed(u32 qid)
+{
+	return qid < EDMA_RSS_HASHED_QUEUES ||
+	       (qid >= QCA_EDMA_FLOW_QUEUE &&
+		qid < QCA_EDMA_FLOW_QUEUE + QCA_EDMA_FLOW_QUEUES);
+}
+
 /* Every switch queue names a receive ring this driver enables: a hashed
  * queue the ring its indirection entry names, any other queue the ring of its
  * number modulo the queue count. Ring 0 is never given a base address here, so
  * a queue left pointing at it would deliver nowhere.
+ *
+ * While the NSS firmware shares the block, queues 0-15 name its ring instead
+ * and only the queues up to the last flow queue are written: the flow queues
+ * stay the host's, and every queue above them keeps what the firmware wrote,
+ * the ones sharing a word with flow queues included.
  */
-static void edma_qid2rid_set(struct edma_priv *priv)
+static void __edma_qid2rid_set(struct edma_priv *priv)
 {
-	unsigned int i, j;
-	u32 val;
+	unsigned int i, j, words = EDMA_QID2RID_DEPTH;
+	u32 val, mask;
 
-	for (i = 0; i < EDMA_QID2RID_DEPTH; i++) {
+	lockdep_assert_held(&priv->qid2rid_lock);
+
+	if (priv->fw_ring >= 0)
+		words = DIV_ROUND_UP(QCA_EDMA_FLOW_QUEUE + QCA_EDMA_FLOW_QUEUES,
+				     EDMA_QID2RID_QUEUES_PER_ENTRY);
+
+	for (i = 0; i < words; i++) {
 		val = 0;
+		mask = 0;
 		for (j = 0; j < EDMA_QID2RID_QUEUES_PER_ENTRY; j++) {
 			u32 qid = i * EDMA_QID2RID_QUEUES_PER_ENTRY + j;
-			u32 q = qid < EDMA_RSS_HASHED_QUEUES ?
-				priv->rss_indir[qid % EDMA_RSS_QUEUES] :
-				qid % priv->num_queues;
+			u32 ring;
 
-			val |= (priv->q[q].rxdesc & EDMA_QID2RID_RING_MASK) <<
-			       (4 * j);
+			if (priv->fw_ring >= 0 &&
+			    qid >= QCA_EDMA_FLOW_QUEUE + QCA_EDMA_FLOW_QUEUES)
+				continue;
+
+			if (qid < EDMA_CPU_QUEUES && priv->fw_ring >= 0)
+				ring = priv->fw_ring;
+			else
+				ring = priv->q[edma_qid_hashed(qid) ?
+					       priv->rss_indir[qid % EDMA_RSS_QUEUES] :
+					       qid % priv->num_queues].rxdesc;
+
+			val |= (ring & EDMA_QID2RID_RING_MASK) << (4 * j);
+			mask |= EDMA_QID2RID_RING_MASK << (4 * j);
 		}
-		regmap_write(priv->regmap, EDMA_QID2RID_TABLE_MEM(i), val);
+		if (mask == U32_MAX)
+			regmap_write(priv->regmap, EDMA_QID2RID_TABLE_MEM(i), val);
+		else
+			regmap_update_bits(priv->regmap,
+					   EDMA_QID2RID_TABLE_MEM(i), mask, val);
 	}
+}
+
+/* @fw_ring is the ring of the NSS firmware, or -1 once the host has them all. */
+static void edma_qid2rid_fw_set(struct edma_priv *priv, int fw_ring)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&priv->qid2rid_lock, flags);
+	priv->fw_ring = fw_ring;
+	__edma_qid2rid_set(priv);
+	spin_unlock_irqrestore(&priv->qid2rid_lock, flags);
+}
+
+static void edma_qid2rid_set(struct edma_priv *priv)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&priv->qid2rid_lock, flags);
+	__edma_qid2rid_set(priv);
+	spin_unlock_irqrestore(&priv->qid2rid_lock, flags);
 }
 
 static int edma_hw_init(struct edma_priv *priv)
@@ -2654,7 +2707,10 @@ static int edma_hw_init(struct edma_priv *priv)
 		for (i = 0; i < EDMA_RSS_QUEUES; i++)
 			priv->rss_indir[i] =
 				ethtool_rxfh_indir_default(i, priv->num_queues);
-	edma_qid2rid_set(priv);
+	/* The reset took down any ring the NSS firmware had enabled, so every
+	 * queue is the host's again, however the firmware was stopped.
+	 */
+	edma_qid2rid_fw_set(priv, -1);
 
 	ret = edma_rings_alloc(priv);
 	if (ret)
@@ -2702,6 +2758,31 @@ static int edma_hw_init(struct edma_priv *priv)
 	return 0;
 }
 
+/* A receive ring below the host's is enabled only by the NSS firmware, which
+ * shares this block. Rebuilding the rings resets the block and takes that ring
+ * down under it. The firmware enables its ring only some way into its boot, so
+ * the NSS driver claims the block before it releases a core, and the claim
+ * holds until the core is back in reset.
+ */
+static bool edma_shared(struct edma_priv *priv)
+{
+	u32 val;
+	int i;
+
+	lockdep_assert_held(&priv->fw_lock);
+
+	if (priv->fw_claimed)
+		return true;
+
+	for (i = 0; i <= priv->soc->rxdesc_ring - priv->max_queues; i++) {
+		regmap_read(priv->regmap, EDMA_REG_RXDESC_CTRL(i), &val);
+		if (val & EDMA_RXDESC_RX_EN)
+			return true;
+	}
+
+	return false;
+}
+
 static void edma_get_ringparam(struct net_device *netdev,
 			       struct ethtool_ringparam *ring,
 			       struct kernel_ethtool_ringparam *kernel_ring,
@@ -2746,23 +2827,37 @@ static int edma_set_ringparam(struct net_device *netdev,
 	    ring->rx_pending == priv->rx_ring_size)
 		return 0;
 
+	guard(mutex)(&priv->fw_lock);
+	if (edma_shared(priv)) {
+		NL_SET_ERR_MSG_MOD(extack, "the NSS firmware shares the rings");
+		return -EBUSY;
+	}
+
 	return edma_reconfigure(priv, netdev->mtu, priv->num_queues,
 				ring->tx_pending, ring->rx_pending);
 }
 
-/* The rebuild asserts the block's reset line, so it is the DMA reset too. */
+/* The rebuild asserts the block's reset line, so it is the DMA reset too.
+ * While the NSS firmware shares the block, only a request for the shared
+ * component resets it.
+ */
 static int edma_reset(struct net_device *netdev, u32 *flags)
 {
 	struct edma_priv *priv = netdev_priv(netdev);
+	u32 shared = ETH_RESET_DMA << ETH_RESET_SHARED_SHIFT;
 	int ret;
 
-	if (!(*flags & ETH_RESET_DMA))
+	if (!(*flags & (ETH_RESET_DMA | shared)))
 		return -EINVAL;
+
+	guard(mutex)(&priv->fw_lock);
+	if (!(*flags & shared) && edma_shared(priv))
+		return -EBUSY;
 
 	ret = edma_reconfigure(priv, netdev->mtu, priv->num_queues,
 			       priv->tx_ring_size, priv->rx_ring_size);
 	if (!ret)
-		*flags &= ~ETH_RESET_DMA;
+		*flags &= ~(ETH_RESET_DMA | shared);
 
 	return ret;
 }
@@ -3060,6 +3155,10 @@ static int edma_set_channels(struct net_device *netdev,
 	if (ch->combined_count == priv->num_queues)
 		return 0;
 
+	guard(mutex)(&priv->fw_lock);
+	if (edma_shared(priv))
+		return -EBUSY;
+
 	return edma_reconfigure(priv, netdev->mtu, ch->combined_count,
 				priv->tx_ring_size, priv->rx_ring_size);
 }
@@ -3148,6 +3247,12 @@ static int edma_ndo_set_features(struct net_device *netdev,
 
 	if (strip == priv->rx_ctag_strip)
 		return 0;
+
+	guard(mutex)(&priv->fw_lock);
+	if (edma_shared(priv)) {
+		netdev_warn(netdev, "the NSS firmware shares the rings\n");
+		return -EBUSY;
+	}
 
 	priv->rx_ctag_strip = strip;
 	ret = edma_reconfigure(priv, netdev->mtu, priv->num_queues,
@@ -4574,6 +4679,120 @@ static void edma_irq_hint_clear(void *data)
 	irq_update_affinity_hint(q->rxdesc_irq, NULL);
 }
 
+/* Point every CPU-port queue back at the host receive ring while the NSS
+ * firmware runs. Once written, the table reads back unchanged for as long as
+ * the firmware runs.
+ */
+int qca_edma_cpu_queues_to_host(struct net_device *conduit)
+{
+	if (!conduit || conduit->netdev_ops != &edma_netdev_ops)
+		return -EINVAL;
+
+	edma_qid2rid_fw_set(netdev_priv(conduit), -1);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_edma_cpu_queues_to_host);
+
+/* Point CPU-port queues 0-15 at receive ring @ring, one the NSS firmware
+ * drains. The firmware writes its own table and then enables its rings, so
+ * this waits for @ring to be enabled first. The queues the switch puts its
+ * flows' frames on for flow_xmit stay on the host rings: the firmware has
+ * nothing to do with those frames.
+ */
+int qca_edma_cpu_queues_to_ring(struct net_device *conduit, unsigned int ring)
+{
+	struct edma_priv *priv;
+	u32 val;
+	int ret;
+
+	if (!conduit || conduit->netdev_ops != &edma_netdev_ops ||
+	    ring > EDMA_QID2RID_RING_MASK)
+		return -EINVAL;
+
+	priv = netdev_priv(conduit);
+	ret = regmap_read_poll_timeout(priv->regmap, EDMA_REG_RXDESC_CTRL(ring),
+				       val, val & EDMA_RXDESC_RX_EN,
+				       100, 5 * USEC_PER_SEC);
+	if (ret)
+		return ret;
+
+	edma_qid2rid_fw_set(priv, ring);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_edma_cpu_queues_to_ring);
+
+/**
+ * qca_edma_fw_release() - take the block back from an NSS core in reset
+ * @conduit: the EDMA conduit the core shared
+ *
+ * Points every CPU-port queue at the host's receive rings, turns off every
+ * ring below the host's, which only the NSS firmware enables, and drops the
+ * claim qca_edma_fw_claim() took, if any. Those rings name descriptors and
+ * buffers in memory the firmware was lent, so they are stopped before that
+ * memory goes back, as Qualcomm's nss-dp stops its rings before freeing them.
+ * The core has to be in reset: a running firmware turns its rings on again.
+ * Plain writes, as no other writer of these registers cares what they held:
+ * the host never enables them and a block reset clears them anyway.
+ *
+ * Return: 0, or -EINVAL if @conduit is not an EDMA conduit.
+ */
+int qca_edma_fw_release(struct net_device *conduit)
+{
+	const struct edma_soc_data *soc;
+	struct edma_priv *priv;
+	int i;
+
+	if (!conduit || conduit->netdev_ops != &edma_netdev_ops)
+		return -EINVAL;
+
+	priv = netdev_priv(conduit);
+	soc = priv->soc;
+
+	guard(mutex)(&priv->fw_lock);
+	edma_qid2rid_fw_set(priv, -1);
+
+	for (i = 0; i <= soc->rxdesc_ring - priv->max_queues; i++)
+		regmap_write(priv->regmap, EDMA_REG_RXDESC_CTRL(i), 0);
+	for (i = 0; i <= soc->rxfill_ring - priv->max_queues; i++)
+		regmap_write(priv->regmap, EDMA_REG_RXFILL_RING_EN(i), 0);
+	for (i = 0; i <= soc->txdesc_ring - priv->max_queues; i++)
+		regmap_write(priv->regmap, EDMA_REG_TXDESC_CTRL(i), 0);
+	priv->fw_claimed = false;
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_edma_fw_release);
+
+/**
+ * qca_edma_fw_claim() - keep the block from being reset under an NSS core
+ * @conduit: the EDMA conduit the core is about to share
+ *
+ * Until qca_edma_fw_release(), an MTU, ring or channel change and a DMA reset
+ * that does not name the shared component are refused with -EBUSY, as they
+ * are while a firmware ring is enabled. The firmware enables its ring only
+ * some way into its boot, which is why the claim is taken before the core is
+ * released. A rebuild already under way is waited for, so none runs once this
+ * returns. May sleep.
+ *
+ * Return: 0, or -EINVAL if @conduit is not an EDMA conduit.
+ */
+int qca_edma_fw_claim(struct net_device *conduit)
+{
+	struct edma_priv *priv;
+
+	if (!conduit || conduit->netdev_ops != &edma_netdev_ops)
+		return -EINVAL;
+
+	priv = netdev_priv(conduit);
+	guard(mutex)(&priv->fw_lock);
+	priv->fw_claimed = true;
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_edma_fw_claim);
+
 static int edma_irq_init(struct edma_priv *priv)
 {
 	struct platform_device *pdev = priv->pdev;
@@ -4769,6 +4988,8 @@ static int edma_reconfigure(struct edma_priv *priv, int mtu, unsigned int nq,
 	bool running;
 	int ret;
 
+	lockdep_assert_held(&priv->fw_lock);
+
 	ret = edma_page_pools_create(priv, mtu, truesize, rx_size, pools, nq);
 	if (ret)
 		return ret;
@@ -4837,9 +5058,16 @@ static int edma_ndo_change_mtu(struct net_device *netdev, int new_mtu)
 	struct edma_priv *priv = netdev_priv(netdev);
 	int ret = 0;
 
-	if (edma_rx_frame_len(new_mtu) != priv->rx_frame_len)
+	if (edma_rx_frame_len(new_mtu) != priv->rx_frame_len) {
+		guard(mutex)(&priv->fw_lock);
+		if (edma_shared(priv)) {
+			netdev_warn(netdev, "the NSS firmware shares the rings\n");
+			return -EBUSY;
+		}
+
 		ret = edma_reconfigure(priv, new_mtu, priv->num_queues,
 				       priv->tx_ring_size, priv->rx_ring_size);
+	}
 	if (!ret)
 		WRITE_ONCE(netdev->mtu, new_mtu);
 
@@ -4980,6 +5208,11 @@ static int edma_probe(struct platform_device *pdev)
 	priv->soc = device_get_match_data(dev);
 	priv->num_queues = nq;
 	priv->max_queues = nq;
+	priv->fw_ring = -1;
+	spin_lock_init(&priv->qid2rid_lock);
+	ret = devm_mutex_init(dev, &priv->fw_lock);
+	if (ret)
+		return ret;
 
 	for (i = 0; i < nq; i++) {
 		struct edma_queue *q = &priv->q[i];
@@ -5110,6 +5343,20 @@ static void edma_remove(struct platform_device *pdev)
 	edma_port_md_free(priv);
 }
 
+/* A kexec jumps without a reset of the SoC, and closing the netdev leaves the
+ * rings running, so they would go on receiving into memory that the next
+ * kernel uses. The core does not open or resize a detached device again.
+ */
+static void edma_shutdown(struct platform_device *pdev)
+{
+	struct edma_priv *priv = platform_get_drvdata(pdev);
+
+	rtnl_lock();
+	netif_device_detach(priv->netdev);
+	edma_hw_stop(priv);
+	rtnl_unlock();
+}
+
 static const struct edma_soc_data ipq60xx_data = {
 	.txcmpl_base = 0x79000,
 	.tx_int_base = 0x91000,
@@ -5134,6 +5381,8 @@ static const struct edma_soc_data ipq807x_data = {
 };
 
 static const struct of_device_id edma_of_match[] = {
+	{ .compatible = "qcom,ipq6018-edma", .data = &ipq60xx_data },
+	{ .compatible = "qcom,ipq8074-edma", .data = &ipq807x_data },
 	{ .compatible = "qualcomm,ipq6018-edma", .data = &ipq60xx_data },
 	{ .compatible = "qualcomm,ipq8074-edma", .data = &ipq807x_data },
 	{},
@@ -5146,6 +5395,7 @@ static struct platform_driver edma_driver = {
 	},
 	.probe = edma_probe,
 	.remove = edma_remove,
+	.shutdown = edma_shutdown,
 };
 
 module_platform_driver(edma_driver);

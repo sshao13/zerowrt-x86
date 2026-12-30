@@ -14,6 +14,7 @@
 #include <linux/reset.h>
 #include <linux/if_bridge.h>
 #include <linux/if_vlan.h>
+#include <linux/soc/qcom/qca_ppe.h>
 
 #include <dt-bindings/net/qca-uniphy.h>
 
@@ -183,10 +184,13 @@ static void ppe_port_cnt_enable(struct qca_ppe_priv *priv, int port)
  * alone leaves the write staged. Word 1 holds the counter enables and the
  * source profile and goes back unchanged.
  */
-void ppe_port_mru_mtu_set(struct qca_ppe_priv *priv, int port, u32 frame_size)
+static void ppe_port_mru_mtu_write(struct qca_ppe_priv *priv, int port)
 {
 	u32 reg = PPE_MRU_MTU_CTRL(port, priv->data->mru_mtu_ctrl_stride);
+	u32 frame_size = priv->port_frame_size[port];
 	u32 w1;
+
+	lockdep_assert_held(&priv->mtu_lock);
 
 	regmap_read(priv->regmap, reg + 4, &w1);
 	regmap_write(priv->regmap, reg,
@@ -196,6 +200,26 @@ void ppe_port_mru_mtu_set(struct qca_ppe_priv *priv, int port, u32 frame_size)
 		     FIELD_PREP(PPE_MRU_MTU_CTRL_MTU, frame_size) |
 		     FIELD_PREP(PPE_MRU_MTU_CTRL_MTU_CMD, PPE_SIZE_CMD_DROP));
 	regmap_write(priv->regmap, reg + 4, w1);
+}
+
+void ppe_port_mru_mtu_set(struct qca_ppe_priv *priv, int port, u32 frame_size)
+{
+	guard(mutex)(&priv->mtu_lock);
+	priv->port_frame_size[port] = frame_size;
+	ppe_port_mru_mtu_write(priv, port);
+}
+
+/* Write back the size of every port the driver gave one: the NSS firmware
+ * rewrites them when it boots and when it arms ports.
+ */
+static void ppe_ports_mtu_write(struct qca_ppe_priv *priv)
+{
+	int port;
+
+	guard(mutex)(&priv->mtu_lock);
+	for (port = 0; port < PPE_MAX_VPORT; port++)
+		if (priv->port_frame_size[port])
+			ppe_port_mru_mtu_write(priv, port);
 }
 
 static void ppe_port_mtu_set(struct qca_ppe_priv *priv, int port,
@@ -305,14 +329,14 @@ void ppe_vsi_member_set(struct qca_ppe_priv *priv, u32 vsi,
 }
 
 /* VSI 0 is skipped: it carries the ports no bridge has claimed, whose flood set
- * is the host alone whatever their flags say.
+ * is the host alone whatever their flags say. PPE_VSI_NO_VLAN has no members.
  */
 static void ppe_vsi_flood_refresh(struct qca_ppe_priv *priv)
 {
 	int vsi;
 
 	for_each_set_bit(vsi, priv->vsi_bitmap, PPE_VSI_MAX)
-		if (vsi)
+		if (vsi && vsi != PPE_VSI_NO_VLAN)
 			ppe_vsi_member_set(priv, vsi, priv->vsi_member[vsi]);
 }
 
@@ -3102,6 +3126,87 @@ static const struct dsa_switch_ops qca_ppe_ops = {
 	.devlink_sb_occ_tc_port_bind_get = qca_ppe_devlink_sb_occ_tc_port_bind_get,
 };
 
+/*
+ * qca_ppe_fw_booted - write back the tables the NSS firmware set at boot
+ * @conduit: the conduit of a qca-ppe switch
+ *
+ * The firmware writes its own priority maps, flow QoS profiles and flow
+ * exceptions when it boots, which gives every priority a queue of its own
+ * across the bands, sends every flow entry's traffic at priority 0 and removes
+ * a flow entry on any exception. Put the driver's back. The RSS hash stays the
+ * firmware's: it looks up its connections by the hash the switch delivers.
+ */
+int qca_ppe_fw_booted(struct net_device *conduit)
+{
+	struct qca_ppe_priv *priv;
+
+	if (!conduit || !netdev_uses_dsa(conduit) ||
+	    conduit->dsa_ptr->ds->ops != &qca_ppe_ops)
+		return -ENODEV;
+
+	priv = ds_to_priv(conduit->dsa_ptr->ds);
+	ppe_qm_pri_map_init(priv);
+	ppe_flow_qos_init(priv);
+	ppe_flow_excep_init(priv);
+	ppe_ports_mtu_write(priv);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_ppe_fw_booted);
+
+/*
+ * qca_ppe_fw_ports_set - write back the port frame sizes after the NSS firmware
+ * @conduit: the conduit of a qca-ppe switch
+ *
+ * Arming ports rewrites the MRU and MTU of ports the firmware was not given
+ * as well, with its own size and actions. Put the driver's back.
+ */
+int qca_ppe_fw_ports_set(struct net_device *conduit)
+{
+	if (!conduit || !netdev_uses_dsa(conduit) ||
+	    conduit->dsa_ptr->ds->ops != &qca_ppe_ops)
+		return -ENODEV;
+
+	ppe_ports_mtu_write(ds_to_priv(conduit->dsa_ptr->ds));
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_ppe_fw_ports_set);
+
+/*
+ * qca_ppe_fw_carrier_set - name the connections the NSS firmware forwards
+ * @conduit: the conduit of a qca-ppe switch
+ * @takes: whether the firmware installs a rule for the connection a flowtable
+ *	   offer is a direction of, or NULL once it stops; called under RCU
+ *
+ * A routed flow from a switch port to a device of the firmware is the
+ * firmware's to forward, but its frames still cross the switch's L3 stage,
+ * where a miss reaches the CPU port as an exception the firmware hands to the
+ * host. The switch therefore takes that direction too, and bridges it to the
+ * CPU port unchanged - but only for a connection the firmware holds a rule
+ * for, as it hands any other frame it receives back to the host. The flows
+ * built for the firmware as it was go when it starts or stops
+ * (ppe_flow_drop_fw()). Takes the flow and VLAN locks; may sleep.
+ */
+int qca_ppe_fw_carrier_set(struct net_device *conduit,
+			   bool (*takes)(struct flow_cls_offload *f))
+{
+	struct qca_ppe_priv *priv;
+
+	if (!conduit || !netdev_uses_dsa(conduit) ||
+	    conduit->dsa_ptr->ds->ops != &qca_ppe_ops)
+		return -ENODEV;
+
+	priv = ds_to_priv(conduit->dsa_ptr->ds);
+	rcu_assign_pointer(priv->fw_takes, takes);
+	if (!takes)
+		synchronize_rcu();
+	ppe_flow_drop_fw(priv);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qca_ppe_fw_carrier_set);
+
 static void ppe_mac_hw_init(struct qca_ppe_priv *priv)
 {
 	const struct ppe_data *d = priv->data;
@@ -3375,6 +3480,7 @@ static int qca_ppe_probe(struct platform_device *pdev)
 	spin_lock_init(&priv->mib_lock);
 	mutex_init(&priv->flow_lock);
 	mutex_init(&priv->vlan_lock);
+	mutex_init(&priv->mtu_lock);
 	INIT_DELAYED_WORK(&priv->mib_work, ppe_mib_work);
 
 	priv->port_mib = devm_kcalloc(&pdev->dev,
@@ -3534,6 +3640,8 @@ static const struct ppe_data ipq8074_ppe_data = {
 };
 
 static const struct of_device_id qca_ppe_of_match[] = {
+	{ .compatible = "qcom,ipq6018-ppe", .data = &ipq6018_ppe_data },
+	{ .compatible = "qcom,ipq8074-ppe", .data = &ipq8074_ppe_data },
 	{ .compatible = "qualcomm,ipq6018-ppe", .data = &ipq6018_ppe_data },
 	{ .compatible = "qualcomm,ipq8074-ppe", .data = &ipq8074_ppe_data },
 	{},
