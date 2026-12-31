@@ -13,12 +13,28 @@ cd "$root"
 if ! grep -q '^src-git honk ' feeds.conf.default; then
     printf '%s\n' 'src-git honk https://github.com/kenzok8/openwrt-honk.git;main' >> feeds.conf.default
 fi
-if ! grep -q '^src-git ota ' feeds.conf.default; then
-    printf '%s\n' 'src-git ota https://github.com/MinimaxFlora/luci-app-ota.git;main' >> feeds.conf.default
-fi
 
 ./scripts/feeds update -a
 ./scripts/feeds install -a
+
+# luci-app-ota is a standalone package repo (top-level Makefile), NOT a feed
+# index layout (<category>/<package>/Makefile). Registering it in
+# feeds.conf.default yields "Ignoring feed 'ota' - index missing" and no
+# CONFIG_PACKAGE_luci-app-ota symbol. Its Makefile pins LUCI_NAME, so cloning
+# it directly into package/ works cleanly and still tracks upstream main.
+ota_pkg_dir="package/luci-app-ota"
+if [ -d "$ota_pkg_dir/.git" ]; then
+    git -C "$ota_pkg_dir" fetch --depth 1 origin main
+    git -C "$ota_pkg_dir" reset --hard FETCH_HEAD
+else
+    rm -rf "$ota_pkg_dir"
+    git clone --depth 1 --branch main https://github.com/MinimaxFlora/luci-app-ota.git "$ota_pkg_dir" \
+        || { rm -rf "$ota_pkg_dir"; git clone --depth 1 --branch main https://github.com/MinimaxFlora/luci-app-ota.git "$ota_pkg_dir"; }
+fi
+[ -f "$ota_pkg_dir/Makefile" ] || {
+    echo "error: failed to clone luci-app-ota into $ota_pkg_dir" >&2
+    exit 1
+}
 
 # Upstream "video" feed ships Qt5/Qt6 desktop packages whose Kconfig has
 # recursive dependencies (qt5base-gui / qt6base-plugin-platforms-eglfs),
@@ -154,9 +170,9 @@ cat > package/base-files/files/etc/ota/build.json <<EOF
 }
 EOF
 
-ota_cfg="$(find package/feeds/ota -path '*/luci-app-ota/root/etc/config/ota' -print -quit 2>/dev/null || true)"
-if [ -z "$ota_cfg" ]; then
-    ota_cfg="$(find package/feeds -path '*/luci-app-ota/root/etc/config/ota' -print -quit)"
+ota_cfg="package/luci-app-ota/root/etc/config/ota"
+if [ ! -f "$ota_cfg" ] && [ -d package/feeds ]; then
+    ota_cfg="$(find package/feeds -path '*/luci-app-ota/root/etc/config/ota' -print -quit 2>/dev/null || true)"
 fi
 if [ -z "$ota_cfg" ]; then
     echo "error: luci-app-ota default config not found in feeds" >&2
