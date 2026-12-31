@@ -7,10 +7,11 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `config/x86_64.config` | 基于 OpenWrt-Action 的 `x86_64.config`，保留全部内核/网络优化（内核级 BTF、BBRv3、fullcone、brutal/roccet/cake、MPTCP、zram LZ4、BPF、网卡驱动等），去掉 7 个插件及清单代理核心（全部 `is not set`，依赖与包源码保留），加入 honk 及依赖 |
-| `scripts/zerowrt-custom.sh` | 构建时动态追加 `src-git honk https://github.com/kenzok8/openwrt-honk.git;main`，每次构建拉 honk 最新源码；应用 `config/x86_64.config` 并 `make defconfig`，断言关键符号；在构建工作区屏蔽 x86 用不到的 `package/kernel/rtl837x`（需 qualcommbe 专属内核补丁）、将 `nginx-util` 默认配置改为纯 HTTP、设置内核 `LOCALVERSION=".0"` |
+| `config/x86_64.config` | 基于 OpenWrt-Action 的 `x86_64.config`，保留全部内核/网络优化（内核级 BTF、BBRv3、fullcone、brutal/roccet/cake、MPTCP、zram LZ4、BPF、网卡驱动等），去掉 7 个插件及清单代理核心（全部 `is not set`，依赖与包源码保留），加入 honk 与 `luci-app-ota` 及依赖 |
+| `scripts/zerowrt-custom.sh` | 构建时动态追加 `src-git honk ...;main` 与 `src-git ota https://github.com/MinimaxFlora/luci-app-ota.git;main`；应用 `config/x86_64.config` 并 `make defconfig`，断言关键符号；在构建工作区屏蔽 x86 用不到的 `package/kernel/rtl837x`（需 qualcommbe 专属内核补丁）、将 `nginx-util` 默认配置改为纯 HTTP、设置内核 `LOCALVERSION=".0"`、放行 EFI 镜像 magic 并写入 OTA 元数据与默认索引地址 |
+| `scripts/gen-ota-index.py` | 发布 Release 时根据 EFI 镜像生成 `ota.json`（schema 2，含 url / sha256 / size / build_date） |
 | `.github/workflows/sync-upstream.yml` | 定时（每 6 小时）+ 手动，从 `zerowrt/zerowrt` 合并 `kernel-7.4` 并推送回本 fork |
-| `.github/workflows/build-x86_64.yml` | 手动/每周五自动编译 x86_64 固件、上传 artifact 并发布 GitHub Release |
+| `.github/workflows/build-x86_64.yml` | 手动/每周五自动编译 x86_64 固件、上传 artifact、生成 `ota.json` 并发布 GitHub Release |
 
 ## 启用步骤
 
@@ -73,3 +74,28 @@ Linux 7.4 主线 `uname -r` 只有两段（`7.4`），而 honk-core 内置的 `a
 `target/linux/qualcommbe/patches-7.4/`，x86 内核没有 `DSA_TAG_PROTO_RTL837X_8021AD`，
 在 `CONFIG_ALL_KMODS=y` 下会报 `'DSA_TAG_PROTO_RTL837X_8021AD' undeclared` 编译失败。
 x86 软路由不需要 RTL837x 交换机驱动，故在构建工作区移除该目录（不进 git，同步零冲突）。
+
+## 网页 OTA 在线升级
+
+固件内置 `luci-app-ota`（动态 feed 跟随 `MinimaxFlora/luci-app-ota` main），
+可直接在 LuCI「系统 → OTA 固件更新」点 **检查 / 下载 / 开始安装**，默认保留配置。
+命令行等价：`ota check` → `ota download` → `ota apply --keep 1`。
+
+工作方式与作者 ZeroWrt 一致，索引由本 fork 自己发布，不依赖第三方服务：
+
+- `/etc/ota/build.json` 记录 `device=x86_64`、`build_date` 与版本号；
+- 默认 `api_url` 指向
+  `https://github.com/sshao13/zerowrt-x86/releases/latest/download/ota.json`
+  （由 `scripts/gen-ota-index.py` 在每次发布 Release 时自动生成并作为 asset 上传，
+  条目 key 为 `x86_64+efi` / `generic+efi`，含镜像 URL、SHA256、size、build_date）；
+- 默认 `download_proxy=''`（直连 GitHub，不依赖作者的 gh-proxy；国内网络慢时可自行填入加速前缀）、
+  `verify_image='0'`（由 `ota download` 的 SHA256 校验保证完整性）。
+
+为了让 `sysupgrade` 接受 EFI 整盘镜像，`scripts/zerowrt-custom.sh` 在构建工作区把
+`target/linux/x86/base-files/lib/upgrade/platform.sh` 的 `platform_check_image()` 白名单
+从 `eb48|eb63` 扩为 `eb48|eb63|eb3c`（boot sector 跳转 magic）。EFI 镜像 magic `eb3c`
+否则会被判 `Invalid image type`，这正是此前网页上传卡在 100% 的原因；其余 x86 升级链路
+（`legacy_sdcard_*`）本身已支持 GPT 分区表。
+
+> 在线升级期间请勿断电；若升级失败无法开机，仍可用 SSH 流式写盘救砖：
+> `gzip -dc /tmp/fw.img.gz | dd of=/dev/sda bs=4M conv=fsync`，完成后断电重启。

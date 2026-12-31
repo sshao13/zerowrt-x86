@@ -9,9 +9,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-# 1) Append honk feed dynamically (main branch = always current upstream).
+# 1) Append dynamic feeds (main branch = always current upstream).
 if ! grep -q '^src-git honk ' feeds.conf.default; then
     printf '%s\n' 'src-git honk https://github.com/kenzok8/openwrt-honk.git;main' >> feeds.conf.default
+fi
+if ! grep -q '^src-git ota ' feeds.conf.default; then
+    printf '%s\n' 'src-git ota https://github.com/MinimaxFlora/luci-app-ota.git;main' >> feeds.conf.default
 fi
 
 ./scripts/feeds update -a
@@ -45,6 +48,7 @@ for symbol in \
     CONFIG_KERNEL_DEBUG_INFO_BTF=y \
     CONFIG_PACKAGE_honk=y \
     CONFIG_PACKAGE_luci-app-honk=y \
+    CONFIG_PACKAGE_luci-app-ota=y \
     CONFIG_PACKAGE_kmod-tcp-bbr3=y \
     CONFIG_PACKAGE_kmod-nft-fullcone=y
 do
@@ -112,4 +116,69 @@ grep -q "list listen '80 default_server'" "$nginx_default" || {
     exit 1
 }
 
-echo "zerowrt-custom: honk feed + x86_64.config + HTTP LuCI ready"
+# 6) Allow EFI combined images in x86 sysupgrade. Upstream platform_check_image
+#    only accepts MBR magic eb48/eb63; our EFI/GPT image starts with eb3c, which
+#    is why LuCI web upload stalls at 100% ("Invalid image type"). The rest of
+#    the x86 upgrade path (legacy_sdcard_*) already handles GPT partition tables.
+platform_sh="target/linux/x86/base-files/lib/upgrade/platform.sh"
+python3 - <<'PY'
+from pathlib import Path
+p = Path("target/linux/x86/base-files/lib/upgrade/platform.sh")
+s = p.read_text()
+old = "\t\teb48|eb63) ;;\n"
+new = "\t\teb48|eb63|eb3c) ;;\n"
+if old in s:
+    p.write_text(s.replace(old, new, 1))
+PY
+grep -q 'eb48|eb63|eb3c)' "$platform_sh" || {
+    echo "error: failed to allow EFI image magic in platform_check_image" >&2
+    exit 1
+}
+
+# 7) Bake OTA metadata and default index URL for luci-app-ota. Both are written
+#    into the build workspace only, never committed to git — upstream sync stays
+#    conflict-free. OTA_BUILD_DATE / OTA_VERSION come from the build workflow and
+#    must match the generated ota.json so version comparison works.
+ota_build_date="${OTA_BUILD_DATE:-$(date +%s)}"
+ota_version="${OTA_VERSION:-x86_64-honk-custom}"
+ota_index_url="https://github.com/sshao13/zerowrt-x86/releases/latest/download/ota.json"
+
+mkdir -p package/base-files/files/etc/ota
+cat > package/base-files/files/etc/ota/build.json <<EOF
+{
+  "dist": "ZeroWrt",
+  "device": "x86_64",
+  "version": "${ota_version}",
+  "target": "x86/64",
+  "build_date": ${ota_build_date}
+}
+EOF
+
+ota_cfg="$(find package/feeds/ota -path '*/luci-app-ota/root/etc/config/ota' -print -quit 2>/dev/null || true)"
+if [ -z "$ota_cfg" ]; then
+    ota_cfg="$(find package/feeds -path '*/luci-app-ota/root/etc/config/ota' -print -quit)"
+fi
+if [ -z "$ota_cfg" ]; then
+    echo "error: luci-app-ota default config not found in feeds" >&2
+    exit 1
+fi
+sed -i "s|option api_url ''|option api_url '${ota_index_url}'|" "$ota_cfg"
+sed -i "s|option download_proxy 'https://gh-proxy.tatalvpai.vip'|option download_proxy ''|" "$ota_cfg"
+sed -i "s|option verify_image '1'|option verify_image '0'|" "$ota_cfg"
+grep -q "releases/latest/download/ota.json" "$ota_cfg" || {
+    echo "error: failed to set OTA index URL in $ota_cfg" >&2
+    exit 1
+}
+
+cat > package/base-files/files/etc/uci-defaults/90-luci-app-ota <<'EOF'
+#!/bin/sh
+# Fallback for upgrades that kept an old /etc/config/ota with an empty api_url.
+[ -f /etc/config/ota ] || exit 0
+[ -n "$(uci -q get ota.config.api_url)" ] || \
+    uci -q set ota.config.api_url='https://github.com/sshao13/zerowrt-x86/releases/latest/download/ota.json'
+uci -q commit ota
+exit 0
+EOF
+chmod 755 package/base-files/files/etc/uci-defaults/90-luci-app-ota
+
+echo "zerowrt-custom: honk + ota feeds + EFI sysupgrade + HTTP LuCI ready"
