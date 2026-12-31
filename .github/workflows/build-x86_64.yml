@@ -47,6 +47,11 @@ jobs:
             file libncurses5-dev xz-utils qemu-utils pkg-config libclang-dev \
             cmake ninja-build ccache zstd llvm lld
 
+      - name: Prepare OTA build metadata
+        run: |
+          echo "OTA_BUILD_DATE=$(date +%s)" >> "$GITHUB_ENV"
+          echo "OTA_VERSION=x86_64-honk-r${{ github.run_number }}" >> "$GITHUB_ENV"
+
       - name: Prepare honk feed and config
         run: bash scripts/zerowrt-custom.sh
 
@@ -67,6 +72,13 @@ jobs:
           cp -a bin/targets/x86/64/*.manifest upload/ 2>/dev/null || true
           cp -a .config upload/build.config
           (cd upload && sha256sum ./*.img.gz > sha256sums.txt 2>/dev/null || true)
+          python3 scripts/gen-ota-index.py \
+            --dir upload \
+            --tag "x86_64-honk-r${{ github.run_number }}" \
+            --repo "${{ github.repository }}" \
+            --build-date "$OTA_BUILD_DATE" \
+            --version "$OTA_VERSION" \
+            --out upload/ota.json
           ls -lh upload
 
       - name: Upload artifact
@@ -84,11 +96,12 @@ jobs:
           name: ZeroWrt x86_64 (honk) - Build ${{ github.run_number }}
           generate_release_notes: true
           body: |
-            x86_64 固件（kernel 7.4，内核级 BTF / BBRv3 / fullcone / honk）自动构建。
+            x86_64 固件（kernel 7.4，内核级 BTF / BBRv3 / fullcone / honk / 网页 OTA）自动构建。
 
             - 管理地址：`http://10.0.0.1`，用户 `root`，默认空密码（登录后立即设置密码）
-            - UEFI/GPT 整盘刷写请用 `*-squashfs-combined-efi.img.gz`（网页升级不认 EFI 版）
-            - 校验文件见 `sha256sums.txt`，构建配置见 `build.config`
+            - **网页在线升级**：LuCI「系统 → OTA 固件更新」→ 检查 / 下载 / 开始安装，默认保留配置
+            - 重装或救砖：下载 `*-squashfs-combined-efi.img.gz`，通过 SSH 流式写 `/dev/sda` 后断电重启
+            - 校验文件见 `sha256sums.txt`，OTA 索引见 `ota.json`，构建配置见 `build.config`
           files: upload/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
