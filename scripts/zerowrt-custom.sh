@@ -88,17 +88,28 @@ grep -q '^CONFIG_LOCALVERSION=".0"' target/linux/generic/config-7.4 || {
 }
 
 # Align the kmod module directory (/lib/modules/7.4.0) with uname -r (7.4.0).
+# IMPORTANT: include/kernel.mk also passes KERNELRELEASE=$(LINUX_VERSION) to
+# the kernel build, which overrides CONFIG_LOCALVERSION and forces the kernel
+# to report "7.4". Then the kernel looks in /lib/modules/7.4 while all kmods
+# (including NIC drivers) are installed in /lib/modules/7.4.0 -> no network.
+# Both variables must be changed together so kernel release, module directory
+# and kernel.release all stay "7.4.0".
 python3 - <<'PY'
 from pathlib import Path
 p = Path("include/kernel.mk")
 s = p.read_text()
-old = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE)\n"
-new = "  LINUX_UNAME_VERSION:=$(KERNEL_BASE).0\n"
-if old in s:
-    p.write_text(s.replace(old, new, 1))
+s = s.replace("  LINUX_UNAME_VERSION:=$(KERNEL_BASE)\n",
+              "  LINUX_UNAME_VERSION:=$(KERNEL_BASE).0\n", 1)
+s = s.replace("\tKERNELRELEASE=$(LINUX_VERSION)\n",
+              "\tKERNELRELEASE=$(LINUX_UNAME_VERSION)\n", 1)
+p.write_text(s)
 PY
 grep -q 'LINUX_UNAME_VERSION:=$(KERNEL_BASE).0' include/kernel.mk || {
     echo "error: failed to align LINUX_UNAME_VERSION with LOCALVERSION" >&2
+    exit 1
+}
+grep -q 'KERNELRELEASE=$(LINUX_UNAME_VERSION)' include/kernel.mk || {
+    echo "error: failed to align KERNELRELEASE with LINUX_UNAME_VERSION" >&2
     exit 1
 }
 
